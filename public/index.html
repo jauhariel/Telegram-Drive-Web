@@ -1,0 +1,179 @@
+<!doctype html>
+<html lang="id" data-theme="dark">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="color-scheme" content="dark light" />
+    <meta name="theme-color" content="#0b1120" />
+    <meta
+      name="description"
+      content="Panel web mandiri untuk menjelajahi folder dan file Telegram Drive dari VPS."
+    />
+    <title>Telegram Drive Web</title>
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <link rel="stylesheet" href="/styles.css" />
+  </head>
+  <body>
+    <div id="boot-screen" class="boot-screen">
+      <div class="boot-mark" aria-hidden="true">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+          <path d="M21 15a4 4 0 0 1-4 4H8l-5 3V7a4 4 0 0 1 4-4h10a4 4 0 0 1 4 4z" />
+          <path d="M8 10h8M8 13.5h5" />
+        </svg>
+      </div>
+      <div class="boot-spinner" aria-label="Memuat" data-i18n-aria-label="boot.loading"></div>
+    </div>
+
+    <section id="auth-screen" class="auth-screen hidden" aria-live="polite">
+      <div class="auth-glow auth-glow-a"></div>
+      <div class="auth-glow auth-glow-b"></div>
+      <div class="auth-card">
+        <div class="auth-top">
+          <div class="brand brand-auth">
+            <span class="brand-mark" aria-hidden="true">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+                <path d="M21 15a4 4 0 0 1-4 4H8l-5 3V7a4 4 0 0 1 4-4h10a4 4 0 0 1 4 4z" />
+                <path d="M8 10h8M8 13.5h5" />
+              </svg>
+            </span>
+            <span class="brand-text">Telegram Drive <em>Web</em></span>
+          </div>
+          <label class="lang-picker auth-lang-picker">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="10" /><path d="M2 12h20M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z" /></svg>
+            <select id="auth-language-select" class="lang-select" aria-label="Bahasa" data-i18n-aria-label="language.label"></select>
+          </label>
+        </div>
+        <div id="auth-content"></div>
+      </div>
+    </section>
+
+    <main id="drive-shell" class="drive-shell hidden">
+      <aside id="sidebar" class="sidebar" aria-label="Navigasi folder" data-i18n-aria-label="sidebar.navLabel">
+        <div class="sidebar-head">
+          <div class="brand">
+            <span class="brand-mark" aria-hidden="true">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+                <path d="M21 15a4 4 0 0 1-4 4H8l-5 3V7a4 4 0 0 1 4-4h10a4 4 0 0 1 4 4z" />
+                <path d="M8 10h8M8 13.5h5" />
+              </svg>
+            </span>
+            <span class="brand-text">Telegram Drive <em>Web</em></span>
+          </div>
+          <button id="sidebar-close-btn" class="icon-btn sidebar-close" type="button" aria-label="Tutup menu" data-i18n-aria-label="sidebar.closeMenu">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 6 6 18M6 6l12 12" /></svg>
+          </button>
+        </div>
+
+        <div class="sidebar-section-title">
+          <span data-i18n="sidebar.directory">Direktori</span>
+          <button id="new-folder-btn" class="mini-btn" type="button" title="Buat folder baru" data-i18n-title="sidebar.newFolderTitle">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 5v14M5 12h14" /></svg>
+            <span data-i18n="sidebar.folderButton">Folder</span>
+          </button>
+        </div>
+
+        <nav id="folder-nav" class="folder-nav"></nav>
+
+        <div class="sidebar-stats" id="sidebar-stats"></div>
+
+        <div class="sidebar-foot">
+          <div id="account-box" class="account-box"></div>
+          <label class="lang-picker sidebar-lang">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="10" /><path d="M2 12h20M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z" /></svg>
+            <select id="language-select" class="lang-select" aria-label="Bahasa" data-i18n-aria-label="language.label"></select>
+          </label>
+          <div class="sidebar-actions">
+            <button id="sync-all-btn" class="icon-btn" type="button" title="Sinkronkan semua folder" data-i18n-title="sidebar.syncAllTitle">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 12a9 9 0 0 1-15.5 6.2M3 12a9 9 0 0 1 15.5-6.2" /><path d="M3 4v5h5M21 20v-5h-5" /></svg>
+            </button>
+            <button id="archive-folders-btn" class="icon-btn" type="button" title="Arsipkan semua folder ke Archived Chats" data-i18n-title="sidebar.archiveAllTitle">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 8v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8" /><path d="M3 4h18v4H3z" /><path d="M10 12h4" /></svg>
+            </button>
+            <button id="backup-btn" class="icon-btn" type="button" title="Backup & pemulihan" data-i18n-title="sidebar.backupTitle">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><ellipse cx="12" cy="5" rx="8" ry="3" /><path d="M4 5v6c0 1.7 3.6 3 8 3s8-1.3 8-3V5" /><path d="M4 11v6c0 1.7 3.6 3 8 3s8-1.3 8-3v-6" /></svg>
+            </button>
+            <button id="theme-toggle-btn" class="icon-btn" type="button" title="Ganti tema" data-i18n-title="sidebar.themeTitle"></button>
+            <button id="disconnect-telegram-btn" class="icon-btn" type="button" title="Putuskan sesi Telegram" data-i18n-title="sidebar.disconnectTitle">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" /><path d="m16 17 5-5-5-5M21 12H9" /></svg>
+            </button>
+            <button id="logout-btn" class="icon-btn" type="button" title="Keluar dari panel web" data-i18n-title="sidebar.logoutTitle">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2v10M18.4 5.6a9 9 0 1 1-12.8 0" /></svg>
+            </button>
+          </div>
+        </div>
+      </aside>
+
+      <div id="sidebar-overlay" class="sidebar-overlay hidden"></div>
+
+      <section class="workspace">
+        <header class="topbar">
+          <button id="menu-btn" class="icon-btn menu-btn" type="button" aria-label="Buka menu sidebar" data-i18n-aria-label="sidebar.openMenuLabel">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 6h16M4 12h16M4 18h16" /></svg>
+          </button>
+
+          <div class="folder-heading">
+            <div class="folder-title-row">
+              <button id="back-to-folders-btn" class="back-btn hidden" type="button">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m15 18-6-6 6-6" /></svg>
+                Semua folder
+              </button>
+              <h1 id="folder-title">Semua folder</h1>
+              <span id="demo-badge" class="pill pill-demo hidden">DEMO</span>
+            </div>
+            <div class="folder-meta-row">
+              <span id="folder-meta"></span>
+              <button id="new-subfolder-btn" class="text-action hidden" type="button" data-i18n="folder.newSubfolder">+ Subfolder</button>
+              <button id="delete-folder-btn" class="text-danger hidden" type="button" data-i18n="folder.delete">Hapus folder</button>
+            </div>
+            <nav id="folder-breadcrumb" class="breadcrumb hidden" aria-label="Lokasi folder" data-i18n-aria-label="breadcrumb.label"></nav>
+          </div>
+
+          <div class="topbar-actions">
+            <div class="search-box">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="11" cy="11" r="8" /><path d="m21 21-4.3-4.3" /></svg>
+              <input id="search-input" type="search" placeholder="Cari file..." data-i18n-placeholder="search.placeholder" autocomplete="off" spellcheck="false" />
+              <button id="search-scope-btn" class="scope-btn" type="button" title="Cakupan pencarian" data-i18n-title="search.scopeLabel" data-i18n="search.scopeFolder">Folder ini</button>
+            </div>
+
+            <div class="control-group" id="file-controls">
+              <select id="sort-select" class="select" aria-label="Urutkan file" data-i18n-aria-label="sort.label">
+                <option value="name" data-i18n="sort.name">Nama</option>
+                <option value="date" data-i18n="sort.date">Tanggal</option>
+                <option value="size" data-i18n="sort.size">Ukuran</option>
+              </select>
+              <button id="sort-order-btn" class="icon-btn" type="button" title="Urutan naik" data-i18n-title="sort.orderAsc"></button>
+              <button id="view-toggle-btn" class="icon-btn" type="button" title="Ganti tampilan" data-i18n-title="sort.viewToggle"></button>
+              <button id="refresh-btn" class="icon-btn" type="button" title="Sinkronkan folder ini" data-i18n-title="header.syncFolderTitle">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 12a9 9 0 0 1-15.5 6.2M3 12a9 9 0 0 1 15.5-6.2" /><path d="M3 4v5h5M21 20v-5h-5" /></svg>
+              </button>
+            </div>
+
+            <button id="upload-btn" class="primary-btn" type="button">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 16V4M7 9l5-5 5 5M4 20h16" /></svg>
+              <span data-i18n="upload.button">Unggah</span>
+            </button>
+          </div>
+        </header>
+
+        <div id="sync-banner" class="sync-banner hidden" role="status"></div>
+
+        <div id="drop-overlay" class="drop-overlay hidden" aria-hidden="true">
+          <div class="drop-card">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M12 16V4M7 9l5-5 5 5M4 20h16" /></svg>
+            <strong data-i18n="drop.strong">Lepaskan file untuk mengunggah</strong>
+            <span id="drop-target-label"></span>
+          </div>
+        </div>
+
+        <div id="content-area" class="content-area" tabindex="-1"></div>
+        <footer id="pagination" class="pagination hidden"></footer>
+      </section>
+    </main>
+
+    <div id="modal-root" class="modal-root hidden" role="presentation"></div>
+    <div id="upload-drawer" class="upload-drawer hidden" aria-live="polite"></div>
+    <div id="toast-root" class="toast-root" aria-live="polite"></div>
+    <input id="file-input" type="file" multiple hidden />
+    <script type="module" src="/app.js"></script>
+  </body>
+</html>

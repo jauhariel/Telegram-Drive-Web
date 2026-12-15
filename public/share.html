@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="id" data-theme="dark">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="color-scheme" content="dark light" />
+    <meta name="theme-color" content="#0b1120" />
+    <meta name="robots" content="noindex, nofollow" />
+    <meta name="description" content="Shared file from Telegram Drive Web" />
+    <title>Telegram Drive Web</title>
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <link rel="stylesheet" href="/styles.css" />
+  </head>
+  <body>
+    <section class="auth-screen share-screen" aria-live="polite">
+      <div class="auth-glow auth-glow-a"></div>
+      <div class="auth-glow auth-glow-b"></div>
+      <div class="auth-card share-card">
+        <div class="auth-top">
+          <div class="brand brand-auth">
+            <span class="brand-mark" aria-hidden="true">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+                <path d="M21 15a4 4 0 0 1-4 4H8l-5 3V7a4 4 0 0 1 4-4h10a4 4 0 0 1 4 4z" />
+                <path d="M8 10h8M8 13.5h5" />
+              </svg>
+            </span>
+            <span class="brand-text">Telegram Drive <em>Web</em></span>
+          </div>
+          <label class="lang-picker auth-lang-picker">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="10" /><path d="M2 12h20M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z" /></svg>
+            <select id="share-language-select" class="lang-select" aria-label="Bahasa" data-i18n-aria-label="language.label"></select>
+          </label>
+        </div>
+        <div id="share-content">
+          <div class="loading-inline">
+            <span class="spinner large"></span>
+            <span data-i18n="content.loadingFiles">Memuat file...</span>
+          </div>
+        </div>
+      </div>
+    </section>
+    <script type="module" src="/share.js"></script>
+  </body>
+</html>

@@ -1,0 +1,3084 @@
+import {
+  t,
+  getLanguage,
+  setLanguage,
+  applyStaticTranslations,
+  languageOptionsHtml,
+} from './i18n.js';
+
+const ICONS = {
+  brand: '<path d="M21 15a4 4 0 0 1-4 4H8l-5 3V7a4 4 0 0 1 4-4h10a4 4 0 0 1 4 4z"/><path d="M8 10h8M8 13.5h5"/>',
+  folder: '<path d="M3 7a2 2 0 0 1 2-2h4.6a2 2 0 0 1 1.4.6L12.4 7H19a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>',
+  home: '<path d="m3 10 9-7 9 7"/><path d="M5 9v11h14V9"/><path d="M9 20v-6h6v6"/>',
+  image: '<rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="8.5" cy="9.5" r="1.5"/><path d="m21 15-5-5L5 20"/>',
+  video: '<rect x="3" y="5" width="14" height="14" rx="2"/><path d="m17 10 4-2v8l-4-2z"/>',
+  audio: '<path d="M9 18V5l11-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="17" cy="16" r="3"/>',
+  pdf: '<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/><path d="M8 15h8M8 18h5"/>',
+  archive: '<path d="M21 8v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8"/><path d="M3 4h18v4H3z"/><path d="M10 12h4"/>',
+  text: '<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/><path d="M8 13h8M8 17h6"/>',
+  doc: '<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/><path d="M8 13h8M8 17h8"/>',
+  file: '<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/>',
+  lock: '<rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/>',
+  upload: '<path d="M12 16V4M7 9l5-5 5 5M4 20h16"/>',
+  download: '<path d="M12 4v12M7 11l5 5 5-5M4 20h16"/>',
+  search: '<circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/>',
+  refresh: '<path d="M21 12a9 9 0 0 1-15.5 6.2M3 12a9 9 0 0 1 15.5-6.2"/><path d="M3 4v5h5M21 20v-5h-5"/>',
+  plus: '<path d="M12 5v14M5 12h14"/>',
+  trash: '<path d="M3 6h18M8 6V4h8v2M19 6l-1 14H6L5 6M10 11v6M14 11v6"/>',
+  edit: '<path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/>',
+  close: '<path d="M18 6 6 18M6 6l12 12"/>',
+  menu: '<path d="M4 6h16M4 12h16M4 18h16"/>',
+  grid: '<rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/>',
+  list: '<path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/>',
+  check: '<path d="M20 6 9 17l-5-5"/>',
+  alert: '<path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"/><path d="M12 9v4M12 17h.01"/>',
+  info: '<circle cx="12" cy="12" r="10"/><path d="M12 16v-4M12 8h.01"/>',
+  logout: '<path d="M12 2v10M18.4 5.6a9 9 0 1 1-12.8 0"/>',
+  disconnect: '<path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><path d="m16 17 5-5-5-5M21 12H9"/>',
+  moon: '<path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/>',
+  sun: '<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>',
+  chevronLeft: '<path d="m15 18-6-6 6-6"/>',
+  chevronRight: '<path d="m9 18 6-6-6-6"/>',
+  arrowUp: '<path d="M12 19V5M5 12l7-7 7 7"/>',
+  arrowDown: '<path d="M12 5v14M19 12l-7 7-7-7"/>',
+  external: '<path d="M15 3h6v6M10 14 21 3M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/>',
+  key: '<circle cx="7.5" cy="15.5" r="5.5"/><path d="m21 2-9.6 9.6M15.5 7.5 18 10l3-3-2.5-2.5"/>',
+  share: '<circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="m8.59 13.51 6.83 3.98M15.41 6.51l-6.82 3.98"/>',
+  database: '<ellipse cx="12" cy="5" rx="8" ry="3"/><path d="M4 5v6c0 1.7 3.6 3 8 3s8-1.3 8-3V5"/><path d="M4 11v6c0 1.7 3.6 3 8 3s8-1.3 8-3v-6"/>',
+};
+
+function ic(name, extraClass = '') {
+  const body = ICONS[name] || ICONS.file;
+  return `<svg class="${extraClass}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${body}</svg>`;
+}
+
+const $ = (selector, root = document) => root.querySelector(selector);
+const $$ = (selector, root = document) => [...root.querySelectorAll(selector)];
+
+function escapeHtml(value) {
+  return String(value ?? '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
+
+function formatBytes(bytes) {
+  const value = Number(bytes || 0);
+  if (!Number.isFinite(value) || value <= 0) return '0 B';
+  const units = ['B', 'KB', 'MB', 'GB', 'TB'];
+  const exponent = Math.min(Math.floor(Math.log(value) / Math.log(1024)), units.length - 1);
+  const amount = value / 1024 ** exponent;
+  const digits = exponent === 0 || amount >= 100 ? 0 : amount >= 10 ? 1 : 2;
+  return `${new Intl.NumberFormat(getLanguage(), { maximumFractionDigits: digits }).format(amount)} ${units[exponent]}`;
+}
+
+function formatDate(iso, includeTime = false) {
+  if (!iso) return '—';
+  const date = new Date(iso);
+  if (Number.isNaN(date.getTime())) return '—';
+  const options = { day: '2-digit', month: 'short', year: 'numeric' };
+  if (includeTime) {
+    options.hour = '2-digit';
+    options.minute = '2-digit';
+  }
+  return new Intl.DateTimeFormat(getLanguage(), options).format(date);
+}
+
+function formatRelative(iso) {
+  if (!iso) return t('relative.never');
+  const time = new Date(iso).getTime();
+  if (!Number.isFinite(time)) return t('relative.never');
+  const seconds = Math.round((Date.now() - time) / 1000);
+  if (seconds < 45) return t('relative.justNow');
+  if (seconds < 3600) return t('relative.minutesAgo', { count: Math.max(1, Math.round(seconds / 60)) });
+  if (seconds < 86400) return t('relative.hoursAgo', { count: Math.round(seconds / 3600) });
+  if (seconds < 7 * 86400) return t('relative.daysAgo', { count: Math.round(seconds / 86400) });
+  return formatDate(iso);
+}
+
+function sleep(ms) {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+function folderCount(count) {
+  return t('folder.count', { count });
+}
+
+function fileCount(count) {
+  return t('file.count', { count });
+}
+
+function subfolderCount(count) {
+  return t('subfolder.count', { count });
+}
+
+function saveLocal(key, value) {
+  try {
+    localStorage.setItem(`tdw_${key}`, String(value));
+  } catch {
+    // Private browsing may reject storage; in-memory state still works.
+  }
+}
+
+function loadLocal(key, fallback) {
+  try {
+    return localStorage.getItem(`tdw_${key}`) ?? fallback;
+  } catch {
+    return fallback;
+  }
+}
+
+class ApiError extends Error {
+  constructor(message, code, status) {
+    super(message);
+    this.name = 'ApiError';
+    this.code = code || 'ERROR';
+    this.status = status || 0;
+  }
+}
+
+const OVERVIEW_ID = '__folders__';
+
+const state = {
+  auth: null,
+  status: null,
+  folders: [],
+  overviewFolders: [],
+  overviewFileMap: new Map(),
+  sync: null,
+  activeFolderId: loadLocal('active_folder', OVERVIEW_ID),
+  activeSync: null,
+  files: [],
+  fileMap: new Map(),
+  total: 0,
+  page: 1,
+  limit: 24,
+  totalPages: 1,
+  search: '',
+  searchScope: loadLocal('search_scope', 'folder') === 'all' ? 'all' : 'folder',
+  sort: ['name', 'date', 'size'].includes(loadLocal('sort', 'name')) ? loadLocal('sort', 'name') : 'name',
+  order: loadLocal('order', 'asc') === 'desc' ? 'desc' : 'asc',
+  view: loadLocal('view', 'grid') === 'list' ? 'list' : 'grid',
+  theme: loadLocal('theme', 'dark') === 'light' ? 'light' : 'dark',
+  loading: false,
+  loadSeq: 0,
+  discoveryRequested: false,
+  syncPolling: false,
+  toastTimers: new Set(),
+  uploadSeq: 0,
+  uploadDrawerTimer: null,
+  sessionExpired: false,
+};
+
+const els = {};
+
+function cacheElements() {
+  const ids = [
+    'boot-screen', 'auth-screen', 'auth-content', 'drive-shell', 'sidebar', 'sidebar-overlay',
+    'sidebar-close-btn', 'menu-btn', 'new-folder-btn', 'folder-nav', 'sidebar-stats', 'account-box',
+    'sync-all-btn', 'backup-btn', 'theme-toggle-btn', 'disconnect-telegram-btn', 'logout-btn', 'folder-title',
+    'folder-meta', 'demo-badge', 'delete-folder-btn', 'search-input', 'search-scope-btn',
+    'sort-select', 'sort-order-btn', 'view-toggle-btn', 'refresh-btn', 'upload-btn',
+    'sync-banner', 'drop-overlay', 'drop-target-label', 'content-area', 'pagination',
+    'modal-root', 'upload-drawer', 'toast-root', 'file-input', 'back-to-folders-btn',
+    'file-controls', 'folder-breadcrumb', 'new-subfolder-btn', 'archive-folders-btn',
+    'language-select', 'auth-language-select',
+  ];
+  for (const id of ids) {
+    els[id.replace(/-([a-z])/g, (_, c) => c.toUpperCase())] = document.getElementById(id);
+  }
+}
+
+async function api(path, options = {}) {
+  const init = { credentials: 'same-origin', ...options };
+  if (options.body !== undefined && !(options.body instanceof FormData) && typeof options.body !== 'string') {
+    init.headers = { 'Content-Type': 'application/json', ...(options.headers || {}) };
+    init.body = JSON.stringify(options.body);
+  }
+  const response = await fetch(path, init);
+  const type = response.headers.get('content-type') || '';
+  let payload = null;
+  if (type.includes('application/json')) {
+    payload = await response.json().catch(() => null);
+  } else {
+    payload = await response.text().catch(() => '');
+  }
+  if (!response.ok) {
+    const error = new ApiError(
+      payload?.error || (typeof payload === 'string' && payload) || t('api.failed', { status: response.status }),
+      payload?.code || 'ERROR',
+      response.status,
+    );
+    if (
+      response.status === 401 &&
+      !path.startsWith('/api/auth/') &&
+      !path.startsWith('/api/telegram/')
+    ) {
+      handleSessionExpired();
+    }
+    throw error;
+  }
+  return payload;
+}
+
+function setTheme(theme) {
+  state.theme = theme === 'light' ? 'light' : 'dark';
+  document.documentElement.dataset.theme = state.theme;
+  document.querySelector('meta[name="theme-color"]')?.setAttribute(
+    'content',
+    state.theme === 'light' ? '#eff4fb' : '#0b1120',
+  );
+  saveLocal('theme', state.theme);
+  if (els.themeToggleBtn) {
+    els.themeToggleBtn.innerHTML = ic(state.theme === 'light' ? 'moon' : 'sun');
+    els.themeToggleBtn.title = t(state.theme === 'light' ? 'header.themeToDark' : 'header.themeToLight');
+  }
+}
+
+function initLanguage() {
+  setLanguage(getLanguage());
+  applyStaticTranslations();
+  for (const select of [els.authLanguageSelect, els.languageSelect].filter(Boolean)) {
+    select.innerHTML = languageOptionsHtml(getLanguage());
+    select.value = getLanguage();
+    select.addEventListener('change', () => {
+      if (select.value && select.value !== getLanguage()) {
+        setLanguage(select.value);
+        window.location.reload();
+      }
+    });
+  }
+}
+
+function showScreen(name) {
+  els.bootScreen.classList.toggle('hidden', name !== 'boot');
+  els.authScreen.classList.toggle('hidden', name !== 'auth');
+  els.driveShell.classList.toggle('hidden', name !== 'drive');
+}
+
+function toast(message, type = 'info') {
+  const el = document.createElement('div');
+  el.className = `toast ${type}`;
+  const iconName = type === 'success' ? 'check' : type === 'error' ? 'alert' : 'info';
+  el.innerHTML = `${ic(iconName)}<span>${escapeHtml(message)}</span>`;
+  els.toastRoot.appendChild(el);
+  const timer = setTimeout(() => {
+    el.remove();
+    state.toastTimers.delete(timer);
+  }, type === 'error' ? 6000 : 4200);
+  state.toastTimers.add(timer);
+}
+
+function showAuthError(message) {
+  const box = $('#auth-error');
+  if (!box) return;
+  box.classList.remove('hidden');
+  box.innerHTML = `${ic('alert')}<span>${escapeHtml(message)}</span>`;
+}
+
+function clearAuthError() {
+  const box = $('#auth-error');
+  if (!box) return;
+  box.classList.add('hidden');
+  box.innerHTML = '';
+}
+
+function handleSessionExpired() {
+  if (state.sessionExpired) return;
+  state.sessionExpired = true;
+  state.status = null;
+  state.folders = [];
+  state.files = [];
+  closeModal();
+  hideUploadDrawer();
+  showLogin();
+}
+
+// ---------------------------------------------------------------------------
+// Auth screens
+// ---------------------------------------------------------------------------
+
+function showSetup() {
+  showScreen('auth');
+  els.authContent.innerHTML = `
+    <h1 class="auth-title">${t('setup.title')}</h1>
+    <p class="auth-subtitle">
+      ${t('setup.subtitle')}
+    </p>
+    <form id="setup-form" class="form-stack" novalidate>
+      <div class="form-field">
+        <label for="setup-password">${t('setup.passwordLabel')}</label>
+        <input id="setup-password" class="input" type="password" autocomplete="new-password" placeholder="${t('setup.passwordPlaceholder')}" />
+      </div>
+      <div class="form-field">
+        <label for="setup-password-2">${t('setup.repeatLabel')}</label>
+        <input id="setup-password-2" class="input" type="password" autocomplete="new-password" placeholder="${t('setup.repeatPlaceholder')}" />
+      </div>
+      <div id="auth-error" class="form-error hidden"></div>
+      <button class="primary-btn btn-block" type="submit" id="setup-submit">${ic('key')} ${t('setup.submit')}</button>
+    </form>
+    <div class="auth-divider"></div>
+    <button class="secondary-btn btn-block" type="button" id="setup-restore-btn">${ic('database')} ${t('backup.importButton')}</button>
+    <input id="setup-backup-input" type="file" accept=".tdbackup" hidden />
+    <p class="hint">${t('backup.restoreHint')}</p>
+  `;
+  const setupBackupInput = $('#setup-backup-input');
+  $('#setup-restore-btn')?.addEventListener('click', () => setupBackupInput?.click());
+  setupBackupInput?.addEventListener('change', () => {
+    const file = setupBackupInput.files?.[0];
+    setupBackupInput.value = '';
+    if (file) requestBackupImport(file);
+  });
+  const form = $('#setup-form');
+  const first = $('#setup-password');
+  first?.focus();
+  form?.addEventListener('submit', async (event) => {
+    event.preventDefault();
+    clearAuthError();
+    const password = $('#setup-password').value;
+    const confirm = $('#setup-password-2').value;
+    if (password.length < 8) {
+      showAuthError(t('setup.errShort'));
+      return;
+    }
+    if (password !== confirm) {
+      showAuthError(t('setup.errMismatch'));
+      return;
+    }
+    const button = $('#setup-submit');
+    button.disabled = true;
+    button.innerHTML = `<span class="spinner"></span> ${t('setup.submitting')}`;
+    try {
+      await api('/api/auth/setup', { method: 'POST', body: { password } });
+      await bootDrive();
+    } catch (error) {
+      showAuthError(error.message);
+      button.disabled = false;
+      button.innerHTML = `${ic('key')} ${t('setup.submit')}`;
+    }
+  });
+}
+
+function showLogin() {
+  showScreen('auth');
+  state.sessionExpired = false;
+  els.authContent.innerHTML = `
+    <h1 class="auth-title">${t('login.title')}</h1>
+    <p class="auth-subtitle">
+      ${t('login.subtitle')}
+    </p>
+    <form id="login-form" class="form-stack" novalidate>
+      <div class="form-field">
+        <label for="login-password">${t('login.passwordLabel')}</label>
+        <input id="login-password" class="input" type="password" autocomplete="current-password" placeholder="${t('login.passwordPlaceholder')}" />
+      </div>
+      <div id="auth-error" class="form-error hidden"></div>
+      <button class="primary-btn btn-block" type="submit" id="login-submit">${ic('key')} ${t('login.submit')}</button>
+    </form>
+  `;
+  $('#login-password')?.focus();
+  $('#login-form')?.addEventListener('submit', async (event) => {
+    event.preventDefault();
+    clearAuthError();
+    const password = $('#login-password').value;
+    if (!password) {
+      showAuthError(t('login.errEmpty'));
+      return;
+    }
+    const button = $('#login-submit');
+    button.disabled = true;
+    button.innerHTML = `<span class="spinner"></span> ${t('login.checking')}`;
+    try {
+      await api('/api/auth/login', { method: 'POST', body: { password } });
+      await bootDrive();
+    } catch (error) {
+      showAuthError(error.message);
+      button.disabled = false;
+      button.innerHTML = `${ic('key')} ${t('login.submit')}`;
+    }
+  });
+}
+
+function showTelegramConnecting() {
+  showScreen('auth');
+  els.authContent.innerHTML = `
+    <h1 class="auth-title">${t('connect.connectingTitle')}</h1>
+    <p class="auth-subtitle">${t('connect.connectingSubtitle')}</p>
+    <div class="loading-inline"><span class="spinner large"></span><span>${t('connect.connectingWait')}</span></div>
+    <div class="auth-banner">
+      ${ic('info')}
+      <span>${t('connect.connectingHint')}</span>
+    </div>
+  `;
+}
+
+async function pollTelegramInitialization() {
+  while (true) {
+    await sleep(1000);
+    try {
+      const status = await api('/api/status');
+      state.status = status;
+      if (!status.telegram?.initializing) {
+        if (status.telegram?.authorized) {
+          await enterDrive();
+        } else {
+          showTelegramConnect(status.telegram);
+        }
+        return;
+      }
+    } catch (error) {
+      if (error.status === 401) return;
+    }
+  }
+}
+
+function showTelegramConnect(telegram) {
+  showScreen('auth');
+  const stage = telegram?.stage || 'credentials';
+  const errorText = telegram?.error;
+  const steps = `
+    <div class="auth-steps" aria-hidden="true">
+      <span class="auth-step ${stage === 'code' ? 'active' : ''}"></span>
+      <span class="auth-step ${stage === 'password' ? 'active' : ''}"></span>
+      <span class="auth-step"></span>
+    </div>
+  `;
+
+  if (stage === 'code') {
+    const delivery = escapeHtml(telegram.delivery || 'Telegram');
+    const phone = telegram.phone ? ` (${escapeHtml(telegram.phone)})` : '';
+    els.authContent.innerHTML = `
+      <h1 class="auth-title">${t('connect.codeTitle')}</h1>
+      <p class="auth-subtitle">
+        ${t('connect.codeSubtitle', { delivery, phone })}
+      </p>
+      ${steps}
+      <form id="tg-code-form" class="form-stack" novalidate>
+        <div class="form-field">
+          <label for="tg-code">${t('connect.codeLabel')}</label>
+          <input id="tg-code" class="input input-mono" inputmode="numeric" autocomplete="one-time-code" maxlength="8" placeholder="12345" />
+        </div>
+        <div id="auth-error" class="form-error hidden"></div>
+        <button class="primary-btn btn-block" type="submit" id="tg-code-submit">${ic('check')} ${t('connect.verify')}</button>
+      </form>
+      <div class="auth-actions">
+        <button class="secondary-btn" type="button" id="tg-restart">${ic('refresh')} ${t('connect.restartCode')}</button>
+      </div>
+    `;
+    const input = $('#tg-code');
+    input?.focus();
+    $('#tg-code-form')?.addEventListener('submit', async (event) => {
+      event.preventDefault();
+      clearAuthError();
+      const code = $('#tg-code').value.trim();
+      if (!/^\d{4,8}$/.test(code)) {
+        showAuthError(t('connect.errCode'));
+        return;
+      }
+      const button = $('#tg-code-submit');
+      button.disabled = true;
+      button.innerHTML = `<span class="spinner"></span> ${t('connect.verifying')}`;
+      try {
+        const result = await api('/api/telegram/submit-code', { method: 'POST', body: { code } });
+        if (result.next === 'password') {
+          showTelegramConnect({ ...telegram, stage: 'password', passwordHint: result.hint || null, error: null });
+        } else {
+          await finishTelegramConnect();
+        }
+      } catch (error) {
+        showAuthError(error.message);
+        button.disabled = false;
+        button.innerHTML = `${ic('check')} ${t('connect.verify')}`;
+      }
+    });
+    $('#tg-restart')?.addEventListener('click', () => {
+      showTelegramConnect({ ...telegram, stage: 'credentials', error: null });
+    });
+    return;
+  }
+
+  if (stage === 'password') {
+    els.authContent.innerHTML = `
+      <h1 class="auth-title">${t('connect.passwordTitle')}</h1>
+      <p class="auth-subtitle">
+        ${t('connect.passwordSubtitle')}
+        ${telegram.passwordHint ? `<br /><span class="hint">${t('connect.passwordHint', { hint: escapeHtml(telegram.passwordHint) })}</span>` : ''}
+      </p>
+      ${steps}
+      <form id="tg-password-form" class="form-stack" novalidate>
+        <div class="form-field">
+          <label for="tg-password">${t('connect.passwordLabel')}</label>
+          <input id="tg-password" class="input" type="password" autocomplete="current-password" placeholder="${t('connect.passwordPlaceholder')}" />
+        </div>
+        <div id="auth-error" class="form-error hidden"></div>
+        <button class="primary-btn btn-block" type="submit" id="tg-password-submit">${ic('check')} ${t('connect.passwordSubmit')}</button>
+      </form>
+      <div class="auth-actions">
+        <button class="secondary-btn" type="button" id="tg-restart">${ic('refresh')} ${t('connect.passwordRestart')}</button>
+      </div>
+    `;
+    $('#tg-password')?.focus();
+    $('#tg-password-form')?.addEventListener('submit', async (event) => {
+      event.preventDefault();
+      clearAuthError();
+      const password = $('#tg-password').value;
+      if (!password) {
+        showAuthError(t('connect.errPassword'));
+        return;
+      }
+      const button = $('#tg-password-submit');
+      button.disabled = true;
+      button.innerHTML = `<span class="spinner"></span> ${t('login.checking')}`;
+      try {
+        await api('/api/telegram/submit-password', { method: 'POST', body: { password } });
+        await finishTelegramConnect();
+      } catch (error) {
+        showAuthError(error.message);
+        button.disabled = false;
+        button.innerHTML = `${ic('check')} ${t('connect.passwordSubmit')}`;
+      }
+    });
+    $('#tg-restart')?.addEventListener('click', () => {
+      showTelegramConnect({ ...telegram, stage: 'credentials', error: null });
+    });
+    return;
+  }
+
+  const transport = escapeHtml(telegram.transport || 'tcp');
+  const proxy = telegram.proxyConfigured ? t('connect.proxyActive') : '';
+  els.authContent.innerHTML = `
+    <h1 class="auth-title">${t('connect.title')}</h1>
+    <p class="auth-subtitle">
+      ${t('connect.subtitle')}
+    </p>
+    ${steps}
+    ${errorText && telegram?.hasCredentials ? `
+      <div class="auth-banner">
+        ${ic('alert')}
+        <span><strong>${t('connect.restoreFailed')}</strong> ${escapeHtml(errorText)}
+        <button class="mini-btn" type="button" id="tg-reconnect" style="margin-inline-start:6px">${ic('refresh')} ${t('connect.retry')}</button></span>
+      </div>
+    ` : ''}
+    <div class="auth-banner">
+      ${ic('info')}
+      <span>${t('connect.apiInfoPrefix')}
+        <a href="https://my.telegram.org" target="_blank" rel="noopener noreferrer">my.telegram.org</a>
+        → <strong>API development tools</strong>. ${t('connect.apiInfoSuffix')}</span>
+    </div>
+    <form id="tg-credentials-form" class="form-stack" novalidate>
+      <div class="form-field">
+        <label for="tg-api-id">API ID</label>
+        <input id="tg-api-id" class="input" inputmode="numeric" autocomplete="off" placeholder="1234567" />
+      </div>
+      <div class="form-field">
+        <label for="tg-api-hash">API Hash</label>
+        <input id="tg-api-hash" class="input input-mono" autocomplete="off" spellcheck="false" placeholder="${t('connect.apiHashPlaceholder')}" />
+      </div>
+      <div class="form-field">
+        <label for="tg-phone">${t('connect.phoneLabel')}</label>
+        <input id="tg-phone" class="input" type="tel" autocomplete="tel" placeholder="+628123456789" />
+        <span class="hint">${t('connect.phoneHint')}</span>
+      </div>
+      <div id="auth-error" class="form-error hidden"></div>
+      <button class="primary-btn btn-block" type="submit" id="tg-send-submit">${ic('upload')} ${t('connect.sendCode')}</button>
+    </form>
+    <p class="auth-footnote">
+      ${t('connect.currentConnection', { transport, proxy })}
+      ${t('connect.networkHint')}
+    </p>
+  `;
+  $('#tg-api-id')?.focus();
+  $('#tg-reconnect')?.addEventListener('click', async () => {
+    clearAuthError();
+    const button = $('#tg-reconnect');
+    button.disabled = true;
+    try {
+      const result = await api('/api/telegram/reconnect', { method: 'POST' });
+      state.status = result.status;
+      if (result.telegram?.authorized) await enterDrive();
+      else showTelegramConnect(result.telegram);
+    } catch (error) {
+      showAuthError(error.message);
+      button.disabled = false;
+    }
+  });
+  $('#tg-credentials-form')?.addEventListener('submit', async (event) => {
+    event.preventDefault();
+    clearAuthError();
+    const apiId = $('#tg-api-id').value.trim();
+    const apiHash = $('#tg-api-hash').value.trim();
+    const phone = $('#tg-phone').value.trim();
+    if (!apiId || !apiHash || !phone) {
+      showAuthError(t('connect.errMissing'));
+      return;
+    }
+    const button = $('#tg-send-submit');
+    button.disabled = true;
+    button.innerHTML = `<span class="spinner"></span> ${t('connect.sending')}`;
+    try {
+      const result = await api('/api/telegram/send-code', {
+        method: 'POST',
+        body: { apiId, apiHash, phone },
+      });
+      showTelegramConnect({
+        ...telegram,
+        stage: 'code',
+        delivery: result.delivery,
+        phone: result.phone,
+        error: null,
+      });
+    } catch (error) {
+      showAuthError(error.message);
+      button.disabled = false;
+      button.innerHTML = `${ic('upload')} ${t('connect.sendCode')}`;
+    }
+  });
+}
+
+async function bootDrive() {
+  try {
+    const status = await api('/api/status');
+    state.status = status;
+    if (status.telegram?.initializing) {
+      showTelegramConnecting();
+      await pollTelegramInitialization();
+      return;
+    }
+    if (!status.telegram?.authorized) {
+      showTelegramConnect(status.telegram);
+      return;
+    }
+    await enterDrive();
+  } catch (error) {
+    if (error.status === 401) {
+      showLogin();
+      return;
+    }
+    showScreen('auth');
+    els.authContent.innerHTML = `
+      <h1 class="auth-title">${t('boot.errorTitle')}</h1>
+      <p class="auth-subtitle">${escapeHtml(error.message || t('boot.errorDefault'))}</p>
+      <button class="primary-btn btn-block" type="button" id="retry-boot">${ic('refresh')} ${t('boot.retry')}</button>
+    `;
+    $('#retry-boot')?.addEventListener('click', () => window.location.reload());
+  }
+}
+
+async function finishTelegramConnect() {
+  toast(t('toast.telegramConnected'), 'success');
+  state.discoveryRequested = false;
+  await enterDrive();
+}
+
+// ---------------------------------------------------------------------------
+// Drive shell
+// ---------------------------------------------------------------------------
+
+async function enterDrive() {
+  showScreen('drive');
+  updateAccountBox();
+  await discoverFoldersOnce();
+  await refreshFolders();
+  await loadFiles();
+  updateSyncUI();
+  startPollingIfNeeded();
+}
+
+async function discoverFoldersOnce() {
+  if (state.discoveryRequested) return;
+  state.discoveryRequested = true;
+  if (!state.status?.telegram?.authorized) return;
+  showSyncBanner(t('sync.scanning'), 'sync');
+  try {
+    await api('/api/folders/discover', { method: 'POST' });
+  } catch (error) {
+    if (error.status === 401) return;
+    if (error.code !== 'TELEGRAM_NOT_CONNECTED') {
+      toast(t('toast.scanFailed', { error: error.message }), 'error');
+    }
+    hideSyncBanner();
+    return;
+  }
+  hideSyncBanner();
+}
+
+function activeFolder() {
+  if (state.activeFolderId === OVERVIEW_ID) return null;
+  return state.folders.find((folder) => folder.id === state.activeFolderId) || null;
+}
+
+function parentFolderOf(folder) {
+  if (!folder?.parentId || folder.parentId === OVERVIEW_ID) return null;
+  return state.folders.find((item) => item.id === folder.parentId) || null;
+}
+
+function folderAncestors(folder) {
+  const path = [];
+  const seen = new Set();
+  let current = folder;
+  while (current && !seen.has(current.id)) {
+    path.unshift(current);
+    seen.add(current.id);
+    current = parentFolderOf(current);
+  }
+  return path;
+}
+
+function folderPathLabel(folder) {
+  return folderAncestors(folder)
+    .map((item) => item.name)
+    .join(' / ');
+}
+
+function directSubfolders(folderId) {
+  if (!folderId || folderId === OVERVIEW_ID) return [];
+  return state.folders.filter((folder) => folder.parentId === folderId);
+}
+
+function folderTreeOptions(selectedId = '') {
+  const folders = state.folders;
+  const children = new Map();
+  const known = new Set(folders.map((folder) => folder.id));
+  for (const folder of folders) {
+    const parentKey =
+      folder.parentId && known.has(folder.parentId) ? folder.parentId : '__root__';
+    if (!children.has(parentKey)) children.set(parentKey, []);
+    children.get(parentKey).push(folder);
+  }
+  const options = [`<option value="" ${!selectedId ? 'selected' : ''}>${escapeHtml(t('newFolder.rootOption'))}</option>`];
+  const walk = (parentKey, depth, seen) => {
+    for (const folder of children.get(parentKey) || []) {
+      if (seen.has(folder.id)) continue;
+      seen.add(folder.id);
+      const prefix = depth > 0 ? `${'— '.repeat(depth)}` : '';
+      options.push(
+        `<option value="${escapeHtml(folder.id)}" ${folder.id === selectedId ? 'selected' : ''}>${escapeHtml(prefix + folder.name)}</option>`,
+      );
+      walk(folder.id, depth + 1, seen);
+    }
+  };
+  walk('__root__', 0, new Set());
+  return options.join('');
+}
+
+function folderHue(folder) {
+  if (folder.kind === 'home') return 195;
+  let hash = 0;
+  for (const char of String(folder.id)) {
+    hash = (hash * 31 + char.charCodeAt(0)) % 360;
+  }
+  const hues = [198, 220, 255, 285, 320, 12, 28, 45, 145, 170];
+  return hues[Math.abs(hash) % hues.length];
+}
+
+async function refreshFolders() {
+  const data = await api('/api/folders');
+  state.folders = data.folders || [];
+  state.sync = data.sync || state.sync;
+  if (
+    state.activeFolderId !== OVERVIEW_ID &&
+    !state.folders.some((folder) => folder.id === state.activeFolderId)
+  ) {
+    state.activeFolderId = OVERVIEW_ID;
+    saveLocal('active_folder', state.activeFolderId);
+  }
+  const active = state.folders.find((folder) => folder.id === state.activeFolderId);
+  state.activeSync = active?.sync || (state.activeFolderId === OVERVIEW_ID ? null : state.activeSync);
+  renderSidebar();
+  updateHeader();
+  updateSyncUI();
+}
+
+function renderSidebar() {
+  const folders = state.folders;
+  const totalFiles = folders.reduce((sum, folder) => sum + Number(folder.fileCount || 0), 0);
+  const totalSize = folders.reduce((sum, folder) => sum + Number(folder.totalSize || 0), 0);
+  const overviewActive = state.activeFolderId === OVERVIEW_ID;
+  const overviewSyncing = folders.some((folder) => folder.sync?.syncing);
+  const overviewItem = `
+    <button type="button" class="folder-item overview-item ${overviewActive ? 'active' : ''}" data-folder-id="${OVERVIEW_ID}" title="${escapeHtml(t('overview.title'))}">
+      <span class="folder-icon" style="--hue:205">${ic('grid')}</span>
+      <span class="folder-text">
+        <span class="folder-name">${escapeHtml(t('overview.title'))}</span>
+        <span class="folder-sub">${escapeHtml(folderCount(folders.length))} · ${escapeHtml(fileCount(totalFiles))}</span>
+      </span>
+      ${overviewSyncing
+        ? `<span class="spinner folder-sync" aria-label="${escapeHtml(t('sidebar.syncingAria'))}"></span>`
+        : `<span class="folder-count">${folders.length}</span>`}
+    </button>
+  `;
+  const childrenByParent = new Map();
+  const known = new Set(folders.map((folder) => folder.id));
+  for (const folder of folders) {
+    const parentKey =
+      folder.parentId && known.has(folder.parentId) ? folder.parentId : '__root__';
+    if (!childrenByParent.has(parentKey)) childrenByParent.set(parentKey, []);
+    childrenByParent.get(parentKey).push(folder);
+  }
+  const renderTree = (parentKey, depth, seen) => {
+    const items = childrenByParent.get(parentKey) || [];
+    return items
+      .map((folder) => {
+        if (seen.has(folder.id)) return '';
+        seen.add(folder.id);
+        const isHome = folder.kind === 'home';
+        const active = folder.id === state.activeFolderId;
+        const sub = isHome
+          ? t('sidebar.homeSub')
+          : folder.isPublic && folder.username
+            ? `@${folder.username}`
+            : t('sidebar.privateChannel');
+        const syncing = Boolean(folder.sync?.syncing);
+        const error = folder.sync?.state === 'error';
+        const nested = depth > 0;
+        return `
+          <button type="button" class="folder-item ${active ? 'active' : ''} ${nested ? 'is-nested' : ''}" style="padding-inline-start:${8 + depth * 15}px" data-folder-id="${escapeHtml(folder.id)}" title="${escapeHtml(folder.name)}">
+            <span class="folder-icon" style="--hue:${folderHue(folder)}">${ic(isHome ? 'home' : 'folder')}</span>
+            <span class="folder-text">
+              <span class="folder-name">${escapeHtml(folder.name)}</span>
+              <span class="folder-sub">${escapeHtml(sub)}${error ? escapeHtml(t('sidebar.syncFailedSuffix')) : ''}</span>
+            </span>
+            ${syncing ? `<span class="spinner folder-sync" aria-label="${escapeHtml(t('sidebar.syncingAria'))}"></span>` : `<span class="folder-count">${Number(folder.fileCount || 0)}</span>`}
+          </button>
+        ` + renderTree(folder.id, depth + 1, seen);
+      })
+      .join('');
+  };
+
+  els.folderNav.innerHTML = overviewItem + renderTree('__root__', 0, new Set());
+
+  els.sidebarStats.innerHTML = `
+    <span>${t('sidebar.statsSummary', {
+      folders: `<strong>${folders.length}</strong>`,
+      files: `<strong>${totalFiles}</strong>`,
+    })}</span>
+    <span>${escapeHtml(t('sidebar.statsTotal', { size: formatBytes(totalSize) }))}</span>
+  `;
+  updateAccountBox();
+}
+
+function updateAccountBox() {
+  const me = state.status?.telegram?.me;
+  const demo = Boolean(state.status?.demo);
+  if (!me) {
+    els.accountBox.innerHTML = '';
+    return;
+  }
+  const fullName = [me.firstName, me.lastName].filter(Boolean).join(' ') || me.username || 'Telegram';
+  const initials = fullName
+    .split(/\s+/)
+    .slice(0, 2)
+    .map((part) => part[0] || '')
+    .join('')
+    .toUpperCase();
+  els.accountBox.innerHTML = `
+    <span class="avatar">${escapeHtml(initials || 'T')}</span>
+    <span class="account-text">
+      <span class="account-name">${escapeHtml(fullName)}</span>
+      <span class="account-handle">${demo ? escapeHtml(t('sidebar.demo')) : me.username ? `@${escapeHtml(me.username)}` : escapeHtml(t('sidebar.telegramAccount'))}</span>
+    </span>
+  `;
+  els.demoBadge.classList.toggle('hidden', !demo);
+  els.disconnectTelegramBtn.classList.toggle('hidden', demo);
+  els.archiveFoldersBtn.classList.toggle('hidden', demo);
+}
+
+function updateHeader() {
+  const overview = state.activeFolderId === OVERVIEW_ID;
+  const folder = activeFolder();
+  const hasSearch = Boolean(state.search);
+  const searchingAll = hasSearch && (overview || state.searchScope === 'all');
+  if (overview) {
+    els.folderTitle.textContent = hasSearch ? t('header.searchTitleAll') : t('overview.title');
+  } else if (searchingAll) {
+    els.folderTitle.textContent = t('header.searchTitleAll');
+  } else if (folder) {
+    els.folderTitle.textContent = folder.name;
+  } else {
+    els.folderTitle.textContent = 'Telegram Drive';
+  }
+
+  const activeJob = state.activeSync || folder?.sync;
+  const totalFiles = state.folders.reduce((sum, item) => sum + Number(item.fileCount || 0), 0);
+  const totalSize = state.folders.reduce((sum, item) => sum + Number(item.totalSize || 0), 0);
+  const metaParts = [];
+  if (hasSearch) {
+    metaParts.push(t('header.searchResults', { count: state.total, query: state.search }));
+  } else if (overview) {
+    metaParts.push(folderCount(state.folders.length));
+    metaParts.push(fileCount(totalFiles));
+    metaParts.push(formatBytes(totalSize));
+    const syncingFolders = state.folders.filter((item) => item.sync?.syncing).length;
+    if (syncingFolders > 0) metaParts.push(t('header.syncingFolders', { count: syncingFolders }));
+  } else if (folder) {
+    metaParts.push(fileCount(Number(folder.fileCount || 0)));
+    metaParts.push(formatBytes(folder.totalSize));
+  }
+  if (folder && !overview && !hasSearch) {
+    if (activeJob?.syncing) metaParts.push(t('header.indexing'));
+    else if (folder.lastError) metaParts.push(t('header.syncFailed'));
+    else if (folder.lastIndexedAt) {
+      metaParts.push(t('header.updated', { time: formatRelative(folder.lastIndexedAt) }));
+    }
+  }
+  els.folderMeta.textContent = metaParts.join(' · ');
+  els.deleteFolderBtn.classList.toggle(
+    'hidden',
+    overview || !folder || folder.kind === 'home' || hasSearch,
+  );
+  els.newSubfolderBtn.classList.toggle('hidden', overview || !folder);
+  const parent = parentFolderOf(folder);
+  const backLabel = overview ? t('overview.title') : parent?.name || t('overview.title');
+  els.backToFoldersBtn.innerHTML = `${ic('chevronLeft')} ${escapeHtml(backLabel)}`;
+  els.backToFoldersBtn.classList.toggle('hidden', overview && !hasSearch);
+
+  if (folder) {
+    const ancestors = folderAncestors(folder);
+    const crumbs = [
+      `<button type="button" data-breadcrumb-overview>${escapeHtml(t('overview.title'))}</button>`,
+    ];
+    ancestors.forEach((item, index) => {
+      crumbs.push('<span class="breadcrumb-sep">/</span>');
+      if (index === ancestors.length - 1) {
+        crumbs.push(`<span class="breadcrumb-current">${escapeHtml(item.name)}</span>`);
+      } else {
+        crumbs.push(
+          `<button type="button" data-breadcrumb-folder="${escapeHtml(item.id)}">${escapeHtml(item.name)}</button>`,
+        );
+      }
+    });
+    els.folderBreadcrumb.innerHTML = crumbs.join('');
+    els.folderBreadcrumb.classList.remove('hidden');
+  } else {
+    els.folderBreadcrumb.innerHTML = '';
+    els.folderBreadcrumb.classList.add('hidden');
+  }
+
+  els.searchScopeBtn.classList.toggle('hidden', overview);
+  els.searchScopeBtn.textContent =
+    state.searchScope === 'all' ? t('search.scopeAll') : t('search.scopeFolder');
+  els.searchScopeBtn.classList.toggle('all', state.searchScope === 'all');
+  els.fileControls.classList.toggle('hidden', overview && !hasSearch);
+  els.uploadBtn.classList.toggle('hidden', overview);
+  els.refreshBtn.title = overview ? t('header.syncAllTitle') : t('header.syncFolderTitle');
+  els.searchInput.placeholder = overview
+    ? t('header.searchAllPlaceholder')
+    : t('search.placeholder');
+  els.sortSelect.value = state.sort;
+  els.sortOrderBtn.innerHTML = ic(state.order === 'asc' ? 'arrowUp' : 'arrowDown');
+  els.sortOrderBtn.title = state.order === 'asc' ? t('sort.orderAsc') : t('sort.orderDesc');
+  els.viewToggleBtn.innerHTML = ic(state.view === 'grid' ? 'list' : 'grid');
+  els.viewToggleBtn.title = state.view === 'grid' ? t('header.viewList') : t('header.viewGrid');
+  els.themeToggleBtn.innerHTML = ic(state.theme === 'light' ? 'moon' : 'sun');
+  if (els.searchInput.value !== state.search && document.activeElement !== els.searchInput) {
+    els.searchInput.value = state.search;
+  }
+}
+
+function showSyncBanner(text, mode = 'sync') {
+  els.syncBanner.classList.remove('hidden', 'error');
+  if (mode === 'error') els.syncBanner.classList.add('error');
+  els.syncBanner.innerHTML = mode === 'error'
+    ? `${ic('alert')}<span class="sync-text">${escapeHtml(text)}</span>`
+    : `<span class="spinner"></span><span class="sync-text">${escapeHtml(text)}</span>`;
+}
+
+function hideSyncBanner() {
+  els.syncBanner.classList.add('hidden');
+  els.syncBanner.innerHTML = '';
+}
+
+function updateSyncUI() {
+  const overviewMode = state.activeFolderId === OVERVIEW_ID;
+  const folder = activeFolder();
+  const activeJob = folder?.sync || state.activeSync;
+  const overview = state.sync;
+  const discoverySyncing = overview?.discovery?.state === 'syncing';
+  const allSyncing = Boolean(overview?.all?.syncing);
+  const anyFolderSyncing = Boolean(overview?.folders?.some((job) => job.syncing));
+
+  if (discoverySyncing) {
+    showSyncBanner(t('sync.scanning'), 'sync');
+  } else if (allSyncing) {
+    const { completed = 0, total = 0 } = overview.all;
+    showSyncBanner(t('sync.syncingAll', { completed, total }), 'sync');
+  } else if (overviewMode && anyFolderSyncing) {
+    const count = state.folders.filter((item) => item.sync?.syncing).length ||
+      overview.folders.filter((job) => job.syncing).length;
+    showSyncBanner(t('sync.indexingMany', { count }), 'sync');
+  } else if (activeJob?.syncing) {
+    showSyncBanner(
+      t('sync.indexingFolder', { name: folder?.name || t('folder.fallback') }),
+      'sync',
+    );
+  } else if (activeJob?.state === 'error' && activeJob.error) {
+    els.syncBanner.classList.remove('hidden');
+    els.syncBanner.classList.add('error');
+    els.syncBanner.innerHTML = `${ic('alert')}<span class="sync-text">${escapeHtml(t('sync.failed', { error: activeJob.error }))}</span><button class="mini-btn" type="button" data-sync-retry>${escapeHtml(t('sync.retry'))}</button>`;
+  } else if (overview?.all?.error) {
+    els.syncBanner.classList.remove('hidden');
+    els.syncBanner.classList.add('error');
+    els.syncBanner.innerHTML = `${ic('alert')}<span class="sync-text">${escapeHtml(t('sync.allFailed', { error: overview.all.error }))}</span><button class="mini-btn" type="button" data-sync-retry>${escapeHtml(t('sync.retry'))}</button>`;
+  } else {
+    hideSyncBanner();
+  }
+
+  const refreshBusy = overviewMode
+    ? Boolean(allSyncing || anyFolderSyncing || discoverySyncing)
+    : Boolean(activeJob?.syncing);
+  els.syncAllBtn.classList.toggle('spinning', allSyncing);
+  els.refreshBtn.classList.toggle('spinning', refreshBusy);
+  els.refreshBtn.disabled = refreshBusy;
+  els.syncAllBtn.disabled = allSyncing || discoverySyncing;
+}
+
+async function loadFiles({ silent = false } = {}) {
+  const seq = ++state.loadSeq;
+  const overviewMode = state.activeFolderId === OVERVIEW_ID;
+  const term = state.search.trim();
+  state.loading = true;
+  if (!silent) renderContent();
+
+  if (overviewMode && !term) {
+    try {
+      const data = await api('/api/overview');
+      if (seq !== state.loadSeq) return;
+      const folders = data.folders || [];
+      state.overviewFolders = folders;
+      state.overviewFileMap = new Map();
+      for (const folder of folders) {
+        for (const file of folder.recentFiles || []) {
+          state.overviewFileMap.set(file.key, file);
+        }
+      }
+      state.folders = folders.map(({ recentFiles, ...folder }) => folder);
+      state.sync = data.sync || state.sync;
+      state.files = [];
+      state.fileMap = new Map();
+      state.total = 0;
+      state.page = 1;
+      state.totalPages = 1;
+      state.loading = false;
+      renderSidebar();
+      updateHeader();
+      renderContent();
+      renderPagination();
+      updateSyncUI();
+      startPollingIfNeeded();
+    } catch (error) {
+      if (seq !== state.loadSeq) return;
+      state.loading = false;
+      if (error.status === 401) return;
+      renderContentError(error);
+      toast(error.message, 'error');
+    }
+    return;
+  }
+
+  const folder = activeFolder();
+  if (!folder && !(overviewMode && term)) return;
+  try {
+    let data;
+    if (term && (state.searchScope === 'all' || overviewMode)) {
+      const query = new URLSearchParams({
+        q: term,
+        sort: state.sort,
+        order: state.order,
+        page: String(state.page),
+        limit: String(state.limit),
+      });
+      data = await api(`/api/search?${query.toString()}`);
+    } else {
+      const query = new URLSearchParams({
+        sort: state.sort,
+        order: state.order,
+        page: String(state.page),
+        limit: String(state.limit),
+      });
+      if (term) query.set('search', term);
+      data = await api(`/api/folders/${encodeURIComponent(folder.id)}/files?${query.toString()}`);
+      if (seq !== state.loadSeq) return;
+      if (data.folder) {
+        const index = state.folders.findIndex((item) => item.id === folder.id);
+        if (index >= 0) state.folders[index] = { ...state.folders[index], ...data.folder };
+        state.activeSync = data.sync || data.folder?.sync || state.activeSync;
+      }
+    }
+    if (seq !== state.loadSeq) return;
+    state.files = data.items || [];
+    state.fileMap = new Map(state.files.map((file) => [file.key, file]));
+    state.total = Number(data.total || 0);
+    state.page = Number(data.page || 1);
+    state.totalPages = Number(data.totalPages || 1);
+    state.loading = false;
+    renderContent();
+    renderPagination();
+    updateHeader();
+    updateSyncUI();
+    renderSidebar();
+    startPollingIfNeeded();
+  } catch (error) {
+    if (seq !== state.loadSeq) return;
+    state.loading = false;
+    state.files = [];
+    state.fileMap = new Map();
+    if (error.status === 401) return;
+    renderContentError(error);
+    toast(error.message, 'error');
+  }
+}
+
+function startPollingIfNeeded() {
+  const overview = state.sync;
+  const activeSyncing = Boolean(
+    state.activeSync?.syncing || activeFolder()?.sync?.syncing,
+  );
+  const anySyncing = Boolean(
+    activeSyncing ||
+      overview?.syncing ||
+      overview?.discovery?.state === 'syncing' ||
+      overview?.all?.syncing ||
+      overview?.folders?.some((folder) => folder.syncing) ||
+      state.folders.some((folder) => folder.sync?.syncing),
+  );
+  if (anySyncing && !state.syncPolling) {
+    pollSync();
+  }
+}
+
+async function pollSync() {
+  if (state.syncPolling) return;
+  state.syncPolling = true;
+  let wasActiveSyncing = Boolean(
+    state.activeSync?.syncing || activeFolder()?.sync?.syncing,
+  );
+  try {
+    while (true) {
+      await sleep(1500);
+      if (els.driveShell.classList.contains('hidden')) return;
+      let overview;
+      try {
+        overview = await api('/api/sync');
+      } catch (error) {
+        if (error.status === 401) return;
+        await sleep(2000);
+        continue;
+      }
+      state.sync = overview;
+      try {
+        const data = await api('/api/folders');
+        state.folders = data.folders || state.folders;
+        state.sync = data.sync || overview;
+        const active = activeFolder();
+        if (active?.sync) state.activeSync = active.sync;
+        renderSidebar();
+        updateHeader();
+        if (state.activeFolderId === OVERVIEW_ID) renderContent();
+      } catch {
+        // Keep polling even if a folder refresh momentarily fails.
+      }
+      updateSyncUI();
+      const activeJob = overview.folders?.find((job) => job.folderId === state.activeFolderId);
+      const activeSyncing = Boolean(activeJob?.syncing || activeFolder()?.sync?.syncing);
+      const anySyncing = Boolean(
+        overview.syncing ||
+          overview.discovery?.state === 'syncing' ||
+          overview.all?.syncing ||
+          overview.folders?.some((job) => job.syncing),
+      );
+      if (wasActiveSyncing && !activeSyncing) {
+        await loadFiles({ silent: true });
+      }
+      wasActiveSyncing = activeSyncing;
+      if (!anySyncing) {
+        await loadFiles({ silent: true }).catch(() => {});
+        break;
+      }
+    }
+  } finally {
+    state.syncPolling = false;
+    updateSyncUI();
+  }
+}
+
+// ---------------------------------------------------------------------------
+// File rendering
+// ---------------------------------------------------------------------------
+
+const PREVIEWABLE_IMAGE_EXTS = new Set(['jpg', 'jpeg', 'png', 'gif', 'webp', 'bmp', 'avif']);
+const TEXT_LIKE_EXTS = new Set([
+  'txt', 'md', 'markdown', 'csv', 'tsv', 'json', 'jsonl', 'xml', 'yaml', 'yml', 'toml',
+  'ini', 'cfg', 'conf', 'log', 'html', 'htm', 'css', 'scss', 'js', 'mjs', 'cjs', 'jsx',
+  'ts', 'tsx', 'py', 'rb', 'go', 'rs', 'java', 'kt', 'c', 'h', 'cc', 'cpp', 'hpp', 'cs',
+  'php', 'sh', 'bash', 'zsh', 'ps1', 'sql', 'vue', 'svelte', 'lock', 'env', 'diff', 'patch',
+  'svg',
+]);
+
+function kindIcon(file) {
+  if (file.isProtected || file.kind === 'protected') return 'lock';
+  switch (file.kind) {
+    case 'image':
+      return 'image';
+    case 'video':
+      return 'video';
+    case 'audio':
+      return 'audio';
+    case 'pdf':
+      return 'pdf';
+    case 'archive':
+      return 'archive';
+    case 'text':
+      return 'text';
+    case 'doc':
+      return 'doc';
+    default:
+      return 'file';
+  }
+}
+
+function fileRawUrl(file) {
+  return `/api/files/${encodeURIComponent(file.folderId)}/${encodeURIComponent(file.id)}/raw`;
+}
+
+function fileDownloadUrl(file) {
+  return `/api/files/${encodeURIComponent(file.folderId)}/${encodeURIComponent(file.id)}/download`;
+}
+
+function canShowThumbnail(file) {
+  return (
+    !file.isProtected &&
+    file.kind === 'image' &&
+    PREVIEWABLE_IMAGE_EXTS.has(String(file.ext || '').toLowerCase())
+  );
+}
+
+function renderSkeleton() {
+  const cards = Array.from({ length: 8 }, () => `
+    <div class="skeleton-card">
+      <div class="skeleton-preview"></div>
+      <div class="skeleton-lines">
+        <div class="skeleton-line"></div>
+        <div class="skeleton-line short"></div>
+      </div>
+    </div>
+  `).join('');
+  return `<div class="skeleton-grid">${cards}</div>`;
+}
+
+function renderSubfoldersSection(folders) {
+  const cards = folders
+    .map((folder) => {
+      const syncing = Boolean(folder.sync?.syncing);
+      const childCount = directSubfolders(folder.id).length;
+      return `
+        <button type="button" class="subfolder-card" data-open-folder="${escapeHtml(folder.id)}">
+          <span class="folder-icon" style="--hue:${folderHue(folder)}">${ic(folder.kind === 'home' ? 'home' : 'folder')}</span>
+          <span class="subfolder-info">
+            <span class="subfolder-name">${escapeHtml(folder.name)}</span>
+            <span class="subfolder-meta">${escapeHtml(fileCount(Number(folder.fileCount || 0)))} · ${formatBytes(folder.totalSize)}${childCount ? ` · ${escapeHtml(subfolderCount(childCount))}` : ''}</span>
+          </span>
+          ${syncing ? '<span class="spinner"></span>' : ''}
+          <span class="folder-open-icon">${ic('chevronRight')}</span>
+        </button>
+      `;
+    })
+    .join('');
+  return `
+    <section class="subfolder-section">
+      <div class="section-label">${escapeHtml(t('subfolders.label', { count: folders.length }))}</div>
+      <div class="subfolder-grid">${cards}</div>
+    </section>
+  `;
+}
+
+function renderContent() {
+  const overviewMode = state.activeFolderId === OVERVIEW_ID;
+  const term = state.search.trim();
+  if (overviewMode && !term) {
+    renderOverviewContent();
+    return;
+  }
+  const folder = activeFolder();
+  const searchingAll = Boolean(term && (state.searchScope === 'all' || overviewMode));
+  const activeSyncing = Boolean(state.activeSync?.syncing || folder?.sync?.syncing);
+  const searching = Boolean(term);
+  const childFolders = folder && !searching ? directSubfolders(folder.id) : [];
+  const subfoldersHtml = childFolders.length ? renderSubfoldersSection(childFolders) : '';
+
+  if (state.loading && state.files.length === 0) {
+    els.contentArea.innerHTML = `
+      ${subfoldersHtml}
+      <div class="loading-inline"><span class="spinner"></span><span>${escapeHtml(activeSyncing ? t('content.loadingIndexing') : t('content.loadingFiles'))}</span></div>
+      ${renderSkeleton()}
+    `;
+    return;
+  }
+
+  if (state.loading && state.files.length > 0) {
+    // Keep the current list visible while refreshing to avoid flicker.
+  }
+
+  if (!state.files.length) {
+    if (activeSyncing) {
+      els.contentArea.innerHTML = `
+        ${subfoldersHtml}
+        <div class="loading-inline"><span class="spinner"></span><span>${escapeHtml(t('content.indexingWait', { name: folder?.name || t('folder.fallback') }))}</span></div>
+        ${renderSkeleton()}
+      `;
+      return;
+    }
+    const activeError = state.activeSync?.error || folder?.sync?.error || folder?.lastError;
+    if (activeError && !searching) {
+      els.contentArea.innerHTML = `
+        ${subfoldersHtml}
+        <div class="empty-state">
+          <span class="empty-icon" style="color:var(--danger);background:var(--danger-soft);border-color:transparent">${ic('alert')}</span>
+          <h2>${escapeHtml(t('content.syncFailedTitle'))}</h2>
+          <p>${escapeHtml(activeError)}</p>
+          <button class="primary-btn" type="button" data-sync-retry>${ic('refresh')} ${escapeHtml(t('content.retrySync'))}</button>
+        </div>
+      `;
+      return;
+    }
+    if (searching) {
+      const noMatchBody = searchingAll
+        ? t('content.noMatchAll', { term })
+        : t('content.noMatchFolder', { term, folder: folder?.name || '' });
+      els.contentArea.innerHTML = `
+        <div class="empty-state">
+          <span class="empty-icon">${ic('search')}</span>
+          <h2>${escapeHtml(t('content.noMatchTitle'))}</h2>
+          <p>${escapeHtml(noMatchBody)}</p>
+        </div>
+      `;
+      return;
+    }
+    if (childFolders.length) {
+      els.contentArea.innerHTML = `
+        ${subfoldersHtml}
+        <div class="empty-state compact">
+          <span class="empty-icon">${ic('file')}</span>
+          <h2>${escapeHtml(t('content.noFilesSubfolderTitle'))}</h2>
+          <p>${escapeHtml(t('content.noFilesSubfolderBody'))}</p>
+          <button class="primary-btn" type="button" data-empty-upload>${ic('upload')} ${escapeHtml(t('content.uploadFile'))}</button>
+        </div>
+      `;
+      return;
+    }
+    els.contentArea.innerHTML = `
+      <div class="empty-state">
+        <span class="empty-icon">${ic('folder')}</span>
+        <h2>${escapeHtml(t('content.emptyTitle'))}</h2>
+        <p>${escapeHtml(t('content.emptyBody', { name: folder?.name || t('folder.fallback') }))}</p>
+        <button class="primary-btn" type="button" data-empty-upload>${ic('upload')} ${escapeHtml(t('content.uploadFile'))}</button>
+      </div>
+    `;
+    return;
+  }
+
+  if (state.view === 'list') {
+    els.contentArea.innerHTML = `${subfoldersHtml}<div class="files-list">${state.files.map(renderListRow).join('')}</div>`;
+  } else {
+    els.contentArea.innerHTML = `${subfoldersHtml}<div class="files-grid">${state.files.map(renderCard).join('')}</div>`;
+  }
+}
+
+function renderOverviewContent() {
+  const folders = state.folders;
+  if (state.loading && !state.overviewFolders.length) {
+    const skeletons = Array.from({ length: 3 }, () => `
+      <div class="skeleton-folder-card">
+        <div class="skeleton-folder-head">
+          <div class="skeleton-line" style="width:42px;height:42px;border-radius:12px"></div>
+          <div class="skeleton-lines" style="flex:1;padding:0">
+            <div class="skeleton-line" style="width:34%"></div>
+            <div class="skeleton-line short" style="width:22%"></div>
+          </div>
+        </div>
+        <div class="skeleton-lines">
+          <div class="skeleton-line"></div>
+          <div class="skeleton-line short"></div>
+        </div>
+      </div>
+    `).join('');
+    els.contentArea.innerHTML = `
+      <div class="loading-inline"><span class="spinner"></span><span>${escapeHtml(t('content.loadingFolders'))}</span></div>
+      <div class="folder-overview-list">${skeletons}</div>
+    `;
+    return;
+  }
+  if (!folders.length) {
+    els.contentArea.innerHTML = `
+      <div class="empty-state">
+        <span class="empty-icon">${ic('folder')}</span>
+        <h2>${escapeHtml(t('content.noFoldersTitle'))}</h2>
+        <p>${escapeHtml(t('content.noFoldersBody'))}</p>
+        <button class="primary-btn" type="button" data-empty-new-folder>${ic('plus')} ${escapeHtml(t('content.createFolder'))}</button>
+      </div>
+    `;
+    return;
+  }
+  const previews = new Map(
+    state.overviewFolders.map((folder) => [folder.id, folder.recentFiles || []]),
+  );
+  els.contentArea.innerHTML = `<div class="folder-overview-list">${folders
+    .map((folder) => renderFolderCard(folder, previews.get(folder.id) || []))
+    .join('')}</div>`;
+}
+
+function renderOverviewFileRow(file) {
+  const icon = kindIcon(file);
+  const safeName = escapeHtml(file.name);
+  return `
+    <div class="overview-file-row">
+      <button type="button" class="overview-file-main" data-overview-file="${escapeHtml(file.key)}" title="${safeName}">
+        <span class="overview-file-icon kind-${escapeHtml(file.kind || 'file')}">${ic(icon)}</span>
+        <span class="overview-file-name">${safeName}</span>
+        <span class="overview-file-size">${formatBytes(file.size)}</span>
+        <span class="overview-file-date">${formatDate(file.createdAt)}</span>
+      </button>
+      <button type="button" class="overview-file-dl" data-overview-download="${escapeHtml(file.key)}" title="${escapeHtml(t('action.download'))}" aria-label="${escapeHtml(t('action.download'))} ${safeName}">${ic('download')}</button>
+    </div>
+  `;
+}
+
+function renderFolderCard(folder, recentFiles) {
+  const isHome = folder.kind === 'home';
+  const syncing = Boolean(folder.sync?.syncing);
+  const error = !syncing ? folder.sync?.error || folder.lastError : null;
+  const parentPath = folder.parentId
+    ? folderAncestors(folder)
+        .slice(0, -1)
+        .map((item) => item.name)
+        .join(' / ')
+    : '';
+  const sub = isHome
+    ? t('overview.homeSubtitle')
+    : folder.isPublic && folder.username
+      ? `@${folder.username}`
+      : t('sidebar.privateChannel');
+  const subLabel = parentPath ? t('overview.inPath', { sub, path: parentPath }) : sub;
+  const childCount = state.folders.filter((item) => item.parentId === folder.id).length;
+  const previewRows = recentFiles.map(renderOverviewFileRow).join('');
+  const moreCount = Number(folder.fileCount || 0) - recentFiles.length;
+  let body = '';
+  if (syncing && !recentFiles.length) {
+    body += `<div class="folder-card-loading"><span class="spinner"></span> ${escapeHtml(t('overview.indexing'))}</div>`;
+  }
+  if (error) {
+    body += `
+      <div class="folder-card-error">
+        ${ic('alert')}
+        <span>${escapeHtml(error)}</span>
+        <button class="mini-btn" type="button" data-overview-sync="${escapeHtml(folder.id)}">${ic('refresh')} ${escapeHtml(t('sync.retry'))}</button>
+      </div>
+    `;
+  }
+  if (previewRows) {
+    body += `
+      <div class="folder-preview-files">
+        ${previewRows}
+        ${moreCount > 0 ? `<button class="folder-more-row" type="button" data-open-folder="${escapeHtml(folder.id)}">${escapeHtml(t('overview.moreFiles', { count: Number(folder.fileCount) }))} ${ic('chevronRight')}</button>` : ''}
+      </div>
+    `;
+  } else if (!syncing && !error) {
+    body += `
+      <div class="folder-card-empty">
+        ${childCount > 0
+          ? escapeHtml(t('overview.hasSubfolders', { count: childCount }))
+          : folder.lastIndexedAt
+            ? escapeHtml(isHome ? t('overview.emptyHome') : t('overview.emptyFolder'))
+            : escapeHtml(t('overview.notIndexed'))}
+      </div>
+    `;
+  }
+  const footerStatus = error
+    ? t('overview.syncFailed')
+    : folder.lastIndexedAt
+      ? t('overview.updated', { time: formatRelative(folder.lastIndexedAt) })
+      : t('overview.neverIndexed');
+  return `
+    <article class="folder-card ${syncing ? 'is-syncing' : ''}">
+      <button type="button" class="folder-card-head" data-open-folder="${escapeHtml(folder.id)}">
+        <span class="folder-icon folder-card-icon" style="--hue:${folderHue(folder)}">${ic(isHome ? 'home' : 'folder')}</span>
+        <span class="folder-card-title">
+          <span class="folder-card-name">${escapeHtml(folder.name)}${isHome ? ' <span class="folder-badge">HOME</span>' : ''}</span>
+          <span class="folder-card-sub">${escapeHtml(subLabel)}</span>
+        </span>
+        <span class="folder-card-stats">
+          <span class="folder-stat">${t('file.count', { count: `<strong>${Number(folder.fileCount || 0)}</strong>` })}</span>
+          <span class="folder-stat">${formatBytes(folder.totalSize)}</span>
+          ${childCount > 0 ? `<span class="folder-stat">${escapeHtml(subfolderCount(childCount))}</span>` : ''}
+        </span>
+        ${syncing ? `<span class="spinner folder-card-spinner" aria-label="${escapeHtml(t('sidebar.syncingAria'))}"></span>` : ''}
+        <span class="folder-open-icon">${ic('chevronRight')}</span>
+      </button>
+      <div class="folder-card-body">${body}</div>
+      <div class="folder-card-foot">
+        <span class="folder-card-updated">${escapeHtml(footerStatus)}</span>
+        <span class="folder-card-actions">
+          <button type="button" class="folder-subfolder-btn" data-new-subfolder="${escapeHtml(folder.id)}">${ic('plus')} ${escapeHtml(t('overview.subfolderButton'))}</button>
+          <button type="button" class="folder-open-btn" data-open-folder="${escapeHtml(folder.id)}">${escapeHtml(t('overview.openFolder'))} ${ic('chevronRight')}</button>
+        </span>
+      </div>
+    </article>
+  `;
+}
+
+function folderTag(file) {
+  const showFolder =
+    state.activeFolderId === OVERVIEW_ID || (state.search && state.searchScope === 'all');
+  if (!(showFolder && file.folderName)) return '';
+  return `<span class="file-folder-tag">${ic('folder')} ${escapeHtml(file.folderName)}</span>`;
+}
+
+function renderCard(file) {
+  const icon = kindIcon(file);
+  const badge = file.ext || (file.isProtected ? 'ENCRYPTED' : file.kind || 'file');
+  const thumb = canShowThumbnail(file)
+    ? `<img src="${fileRawUrl(file)}" alt="" loading="lazy" decoding="async" />`
+    : '';
+  const safeName = escapeHtml(file.name);
+  return `
+    <article class="file-card" data-file-key="${escapeHtml(file.key)}" tabindex="0" aria-label="${escapeHtml(t('content.previewAria', { name: file.name }))}">
+      <div class="file-preview kind-${escapeHtml(file.kind || 'file')}">
+        <span class="file-glyph">${ic(icon)}</span>
+        ${thumb}
+        <span class="file-ext-badge">${escapeHtml(String(badge).slice(0, 10).toUpperCase())}</span>
+        ${file.isProtected ? `<span class="protected-badge" title="${escapeHtml(t('content.protectedTitle'))}">${ic('lock')}</span>` : ''}
+        <div class="card-actions">
+          <button class="icon-chip" type="button" data-action="share" title="${escapeHtml(t('action.share'))}" aria-label="${escapeHtml(t('action.share'))} ${safeName}">${ic('share')}</button>
+          <button class="icon-chip" type="button" data-action="download" title="${escapeHtml(t('action.download'))}" aria-label="${escapeHtml(t('action.download'))} ${safeName}">${ic('download')}</button>
+          <button class="icon-chip" type="button" data-action="rename" title="${escapeHtml(t('action.rename'))}" aria-label="${escapeHtml(t('action.rename'))} ${safeName}">${ic('edit')}</button>
+          <button class="icon-chip danger" type="button" data-action="delete" title="${escapeHtml(t('action.delete'))}" aria-label="${escapeHtml(t('action.delete'))} ${safeName}">${ic('trash')}</button>
+        </div>
+      </div>
+      <div class="file-info">
+        <div class="file-name" title="${safeName}">${safeName}</div>
+        <div class="file-sub">${formatBytes(file.size)} <span>·</span> ${formatDate(file.createdAt)}</div>
+        ${folderTag(file)}
+      </div>
+    </article>
+  `;
+}
+
+function renderListRow(file) {
+  const icon = kindIcon(file);
+  const safeName = escapeHtml(file.name);
+  return `
+    <div class="file-row" data-file-key="${escapeHtml(file.key)}" tabindex="0" aria-label="${escapeHtml(t('content.previewAria', { name: file.name }))}">
+      <div class="row-icon kind-${escapeHtml(file.kind || 'file')}">${ic(icon)}</div>
+      <div class="row-main">
+        <div class="row-name" title="${safeName}">${safeName}</div>
+        <div class="row-meta">
+          <span class="row-size-mobile">${formatBytes(file.size)}</span>
+          <span class="row-date-mobile">${formatDate(file.createdAt)}</span>
+          ${(state.activeFolderId === OVERVIEW_ID || (state.search && state.searchScope === 'all')) && file.folderName ? `<span class="file-folder-tag">${ic('folder')} ${escapeHtml(file.folderName)}</span>` : ''}
+          ${file.isProtected ? `<span class="file-folder-tag">${ic('lock')} ${escapeHtml(t('content.encryptedBadge'))}</span>` : ''}
+        </div>
+      </div>
+      <div class="row-size">${formatBytes(file.size)}</div>
+      <div class="row-date">${formatDate(file.createdAt)}</div>
+      <div class="row-actions">
+        <button class="icon-btn share-row-btn" type="button" data-action="share" title="${escapeHtml(t('action.share'))}" aria-label="${escapeHtml(t('action.share'))} ${safeName}">${ic('share')}</button>
+        <button class="icon-btn" type="button" data-action="download" title="${escapeHtml(t('action.download'))}" aria-label="${escapeHtml(t('action.download'))} ${safeName}">${ic('download')}</button>
+        <button class="icon-btn rename-row-btn" type="button" data-action="rename" title="${escapeHtml(t('action.rename'))}" aria-label="${escapeHtml(t('action.rename'))} ${safeName}">${ic('edit')}</button>
+        <button class="icon-btn danger delete-row-btn" type="button" data-action="delete" title="${escapeHtml(t('action.delete'))}" aria-label="${escapeHtml(t('action.delete'))} ${safeName}">${ic('trash')}</button>
+      </div>
+    </div>
+  `;
+}
+
+function renderContentError(error) {
+  els.contentArea.innerHTML = `
+    <div class="empty-state">
+      <span class="empty-icon" style="color:var(--danger);background:var(--danger-soft);border-color:transparent">${ic('alert')}</span>
+      <h2>${escapeHtml(t('content.loadErrorTitle'))}</h2>
+      <p>${escapeHtml(error.message || t('content.loadErrorBody'))}</p>
+      <button class="secondary-btn" type="button" data-retry-load>${ic('refresh')} ${escapeHtml(t('action.retry'))}</button>
+    </div>
+  `;
+}
+
+function renderPagination() {
+  if (state.totalPages <= 1) {
+    els.pagination.classList.add('hidden');
+    els.pagination.innerHTML = '';
+    return;
+  }
+  els.pagination.classList.remove('hidden');
+  els.pagination.innerHTML = `
+    <button class="secondary-btn" type="button" id="page-prev" ${state.page <= 1 ? 'disabled' : ''}>${ic('chevronLeft')} ${escapeHtml(t('content.prev'))}</button>
+    <span>${escapeHtml(t('content.pagination', { page: state.page, pages: state.totalPages, files: state.total }))}</span>
+    <button class="secondary-btn" type="button" id="page-next" ${state.page >= state.totalPages ? 'disabled' : ''}>${escapeHtml(t('content.next'))} ${ic('chevronRight')}</button>
+  `;
+  $('#page-prev')?.addEventListener('click', () => changePage(state.page - 1));
+  $('#page-next')?.addEventListener('click', () => changePage(state.page + 1));
+}
+
+function changePage(page) {
+  if (page < 1 || page > state.totalPages || page === state.page) return;
+  state.page = page;
+  els.contentArea.scrollTop = 0;
+  loadFiles();
+}
+
+function downloadFile(file) {
+  const anchor = document.createElement('a');
+  anchor.href = fileDownloadUrl(file);
+  anchor.download = file.name || 'file';
+  anchor.rel = 'noopener';
+  document.body.appendChild(anchor);
+  anchor.click();
+  anchor.remove();
+}
+
+function handleFileAction(action, file) {
+  if (!file) return;
+  if (action === 'download') {
+    downloadFile(file);
+  } else if (action === 'rename') {
+    openRenameFileModal(file);
+  } else if (action === 'delete') {
+    openDeleteFileModal(file);
+  } else if (action === 'share') {
+    openShareFileModal(file);
+  }
+}
+
+async function copyText(value) {
+  try {
+    if (navigator.clipboard?.writeText) {
+      await navigator.clipboard.writeText(value);
+      return true;
+    }
+  } catch {
+    // Fall back to execCommand below.
+  }
+  try {
+    const textarea = document.createElement('textarea');
+    textarea.value = value;
+    textarea.style.position = 'fixed';
+    textarea.style.opacity = '0';
+    document.body.appendChild(textarea);
+    textarea.select();
+    const copied = document.execCommand('copy');
+    textarea.remove();
+    return copied;
+  } catch {
+    return false;
+  }
+}
+
+function backupErrorMessage(error) {
+  const key = {
+    INVALID_BACKUP: 'backup.errInvalid',
+    BACKUP_VERSION_UNSUPPORTED: 'backup.errVersion',
+    BACKUP_TOO_LARGE: 'backup.errTooLarge',
+    FILE_TOO_LARGE: 'backup.errTooLarge',
+    BACKUP_FILE_REQUIRED: 'backup.errRequired',
+  }[error?.code];
+  return key ? t(key) : error?.message || t('modal.failed');
+}
+
+async function downloadBackupFile(button) {
+  const original = button.innerHTML;
+  button.disabled = true;
+  button.innerHTML = `<span class="spinner"></span> ${escapeHtml(t('backup.downloading'))}`;
+  try {
+    const response = await fetch('/api/backup/download', {
+      credentials: 'same-origin',
+      cache: 'no-store',
+    });
+    if (!response.ok) {
+      let payload = null;
+      try {
+        payload = await response.json();
+      } catch {
+        // Non-JSON error response.
+      }
+      const error = new ApiError(
+        payload?.error || t('api.failed', { status: response.status }),
+        payload?.code || 'ERROR',
+        response.status,
+      );
+      if (response.status === 401) handleSessionExpired();
+      throw error;
+    }
+    const blob = await response.blob();
+    const disposition = response.headers.get('content-disposition') || '';
+    const match = /filename="?([^";]+)"?/i.exec(disposition);
+    const filename = match ? match[1] : 'telegram-drive-backup.tdbackup';
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = filename;
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+    toast(t('backup.downloaded'), 'success');
+  } catch (error) {
+    toast(t('backup.downloadFailed'), 'error');
+  } finally {
+    if (button.isConnected) {
+      button.disabled = false;
+      button.innerHTML = original;
+    }
+  }
+}
+
+async function uploadBackupFile(file) {
+  if (!file) throw new ApiError(t('backup.errRequired'), 'BACKUP_FILE_REQUIRED', 400);
+  const form = new FormData();
+  form.append('file', file, file.name || 'backup.tdbackup');
+  try {
+    return await api('/api/backup/restore', { method: 'POST', body: form });
+  } catch (error) {
+    throw new ApiError(backupErrorMessage(error), error.code, error.status);
+  }
+}
+
+async function waitForBackupRestart(previousInstanceId) {
+  for (let attempt = 0; attempt < 75; attempt += 1) {
+    await sleep(800);
+    try {
+      const response = await fetch('/api/health', { cache: 'no-store' });
+      if (response.ok) {
+        const health = await response.json();
+        if (!previousInstanceId || health.instanceId !== previousInstanceId) {
+          window.location.reload();
+          return;
+        }
+      }
+    } catch {
+      // The server is restarting.
+    }
+  }
+  const timeout = $('#backup-restart-timeout');
+  if (timeout) timeout.classList.remove('hidden');
+}
+
+function showBackupRestarting(previousInstanceId = null) {
+  closeModal();
+  state.sessionExpired = false;
+  showScreen('auth');
+  els.authContent.innerHTML = `
+    <h1 class="auth-title">${t('backup.restartingTitle')}</h1>
+    <p class="auth-subtitle">${t('backup.restartingWait')}</p>
+    <div class="loading-inline"><span class="spinner large"></span><span>${t('backup.restarting')}</span></div>
+    <p id="backup-restart-timeout" class="hint hidden">${t('backup.restartTimeout')}</p>
+  `;
+  waitForBackupRestart(previousInstanceId);
+}
+
+function requestBackupImport(file) {
+  openConfirmModal({
+    title: t('backup.confirmImportTitle'),
+    message: t('backup.confirmImportMessage'),
+    confirmLabel: t('backup.confirmImportAction'),
+    danger: true,
+    iconName: 'alert',
+    onConfirm: async () => {
+      const result = await uploadBackupFile(file);
+      showBackupRestarting(result?.instanceId || null);
+    },
+  });
+}
+
+function openBackupModal() {
+  closeSidebar();
+  openModalContainer(`
+    <div class="modal-card backup-modal" role="dialog" aria-modal="true" aria-labelledby="modal-title">
+      <div class="modal-head">
+        <div class="modal-icon">${ic('database')}</div>
+        <div class="modal-title-wrap">
+          <h2 class="modal-title" id="modal-title">${escapeHtml(t('backup.title'))}</h2>
+        </div>
+        <button class="icon-btn" type="button" data-modal-close aria-label="${escapeHtml(t('action.close'))}">${ic('close')}</button>
+      </div>
+      <div class="modal-body">
+        <div class="form-stack">
+          <p class="modal-message">${escapeHtml(t('backup.description'))}</p>
+          <button class="primary-btn" type="button" id="backup-download-btn">${ic('download')} ${escapeHtml(t('backup.downloadButton'))}</button>
+        </div>
+        <div class="backup-divider"></div>
+        <div class="form-stack">
+          <div class="section-label">${escapeHtml(t('backup.importTitle'))}</div>
+          <p class="modal-message">${escapeHtml(t('backup.importDescription'))}</p>
+          <button class="secondary-btn" type="button" id="backup-import-btn">${ic('upload')} ${escapeHtml(t('backup.importButton'))}</button>
+          <input id="backup-file-input" type="file" accept=".tdbackup" hidden />
+        </div>
+      </div>
+      <div class="modal-actions">
+        <button class="secondary-btn" type="button" data-modal-close>${escapeHtml(t('action.close'))}</button>
+      </div>
+    </div>
+  `);
+  $('#backup-download-btn')?.addEventListener('click', (event) => {
+    downloadBackupFile(event.currentTarget);
+  });
+  const fileInput = $('#backup-file-input');
+  $('#backup-import-btn')?.addEventListener('click', () => fileInput?.click());
+  fileInput?.addEventListener('change', () => {
+    const file = fileInput.files?.[0];
+    fileInput.value = '';
+    if (file) requestBackupImport(file);
+  });
+}
+
+function openShareRevokeConfirm(share, onRevoked) {
+  const layer = document.createElement('div');
+  layer.className = 'confirm-overlay';
+  layer.innerHTML = `
+    <div class="modal-card" role="alertdialog" aria-modal="true" aria-labelledby="confirm-title" aria-describedby="confirm-desc">
+      <div class="modal-head">
+        <div class="modal-icon danger">${ic('alert')}</div>
+        <div class="modal-title-wrap">
+          <h2 class="modal-title" id="confirm-title">${escapeHtml(t('share.revokeConfirmTitle'))}</h2>
+        </div>
+        <button class="icon-btn" type="button" data-confirm-cancel aria-label="${escapeHtml(t('action.close'))}">${ic('close')}</button>
+      </div>
+      <div class="modal-body">
+        <p class="modal-message" id="confirm-desc">${escapeHtml(t('share.revokeConfirmMessage'))}</p>
+        <div id="confirm-error" class="form-error hidden"></div>
+      </div>
+      <div class="modal-actions">
+        <button class="secondary-btn" type="button" data-confirm-cancel>${escapeHtml(t('action.cancel'))}</button>
+        <button class="danger-btn" type="button" id="confirm-revoke">${escapeHtml(t('share.revoke'))}</button>
+      </div>
+    </div>
+  `;
+  els.modalRoot.appendChild(layer);
+  const close = () => layer.remove();
+  const cancel = () => {
+    close();
+    els.modalRoot.querySelector('[data-share-id="' + CSS.escape(share.id) + '"] [data-share-revoke]')?.focus();
+  };
+  layer.addEventListener('click', (event) => {
+    if (event.target === layer) cancel();
+  });
+  layer.querySelectorAll('[data-confirm-cancel]').forEach((button) => button.addEventListener('click', cancel));
+  const confirmButton = layer.querySelector('#confirm-revoke');
+  confirmButton.focus();
+  confirmButton.addEventListener('click', async () => {
+    const errorBox = layer.querySelector('#confirm-error');
+    errorBox.classList.add('hidden');
+    errorBox.innerHTML = '';
+    const original = confirmButton.innerHTML;
+    confirmButton.disabled = true;
+    confirmButton.innerHTML = `<span class="spinner"></span> ${escapeHtml(t('action.processing'))}`;
+    try {
+      await api(`/api/shares/${encodeURIComponent(share.id)}`, { method: 'DELETE' });
+      close();
+      toast(t('share.revoked'), 'success');
+      await onRevoked();
+    } catch (error) {
+      errorBox.classList.remove('hidden');
+      errorBox.innerHTML = `${ic('alert')}<span>${escapeHtml(error.message)}</span>`;
+      confirmButton.disabled = false;
+      confirmButton.innerHTML = original;
+    }
+  });
+}
+
+function shareRowMarkup(share) {
+  const meta = [];
+  if (share.hasPassword) {
+    meta.push(`<span class="share-badge">${ic('lock')} ${escapeHtml(t('share.passwordBadge'))}</span>`);
+  }
+  if (share.expired) {
+    meta.push(`<span class="share-badge danger">${escapeHtml(t('share.expired'))}</span>`);
+  } else if (share.expiresAt) {
+    meta.push(`<span>${escapeHtml(t('share.expiresAt', { time: formatDate(share.expiresAt, true) }))}</span>`);
+  } else {
+    meta.push(`<span>${escapeHtml(t('share.expiryNever'))}</span>`);
+  }
+  return `
+    <div class="share-row ${share.expired ? 'is-expired' : ''}" data-share-id="${escapeHtml(share.id)}">
+      <input class="input input-mono share-url-input" readonly value="${escapeHtml(share.url || '')}" aria-label="Share URL" />
+      <div class="share-row-meta">
+        ${meta.join('')}
+        <span class="share-date">${escapeHtml(formatDate(share.createdAt, true))}</span>
+      </div>
+      <div class="share-row-actions">
+        <button class="mini-btn" type="button" data-share-copy>${escapeHtml(t('share.copy'))}</button>
+        ${share.url ? `<a class="mini-btn" href="${escapeHtml(share.url)}" target="_blank" rel="noopener noreferrer">${escapeHtml(t('share.open'))}</a>` : ''}
+        <button class="mini-btn danger" type="button" data-share-revoke>${escapeHtml(t('share.revoke'))}</button>
+      </div>
+    </div>
+  `;
+}
+
+async function openShareFileModal(file) {
+  closeModal();
+  const base = `/api/files/${encodeURIComponent(file.folderId)}/${encodeURIComponent(file.id)}`;
+  const expiryOptions = [
+    ['', t('share.expiryNever')],
+    ['3600', t('share.expiry1h')],
+    ['86400', t('share.expiry24h')],
+    ['604800', t('share.expiry7d')],
+    ['2592000', t('share.expiry30d')],
+  ];
+  openModalContainer(`
+    <div class="modal-card share-modal" role="dialog" aria-modal="true" aria-labelledby="modal-title">
+      <div class="modal-head">
+        <div class="modal-icon">${ic('share')}</div>
+        <div class="modal-title-wrap">
+          <h2 class="modal-title" id="modal-title">${escapeHtml(t('share.title'))}</h2>
+          <p class="modal-subtitle">${escapeHtml(file.name)}</p>
+        </div>
+        <button class="icon-btn" type="button" data-modal-close aria-label="${escapeHtml(t('action.close'))}">${ic('close')}</button>
+      </div>
+      <div class="modal-body">
+        <form id="share-create-form" class="form-stack">
+          <div class="share-form-grid">
+            <div class="form-field">
+              <label for="share-password">${escapeHtml(t('share.passwordOptional'))}</label>
+              <input id="share-password" class="input" type="text" autocomplete="off" placeholder="${escapeHtml(t('share.passwordPlaceholder'))}" />
+            </div>
+            <div class="form-field">
+              <label for="share-expiry">${escapeHtml(t('share.expiryLabel'))}</label>
+              <select id="share-expiry" class="select">
+                ${expiryOptions.map(([value, label]) => `<option value="${value}">${escapeHtml(label)}</option>`).join('')}
+              </select>
+            </div>
+          </div>
+          <p class="hint">${escapeHtml(t('share.hint'))}</p>
+          <div id="share-create-error" class="form-error hidden"></div>
+          <button class="primary-btn" type="submit" id="share-create-submit">${ic('share')} ${escapeHtml(t('share.createButton'))}</button>
+        </form>
+        <div id="share-created-box" class="share-result hidden">
+          <div class="share-result-label">${escapeHtml(t('share.created'))}</div>
+          <div class="share-result-row">
+            <input id="share-created-url" class="input input-mono" readonly />
+            <button class="secondary-btn" type="button" id="share-copy-created">${escapeHtml(t('share.copy'))}</button>
+          </div>
+        </div>
+        <div class="share-existing">
+          <div class="section-label">${escapeHtml(t('share.existingTitle'))}</div>
+          <div id="share-list"></div>
+        </div>
+      </div>
+      <div class="modal-actions">
+        <button class="secondary-btn" type="button" data-modal-close>${escapeHtml(t('action.close'))}</button>
+      </div>
+    </div>
+  `);
+
+  let currentShares = [];
+  const listEl = $('#share-list');
+
+  const loadShares = async () => {
+    if (!listEl || !listEl.isConnected) return;
+    listEl.innerHTML = `<div class="loading-inline compact"><span class="spinner"></span></div>`;
+    try {
+      const data = await api(`${base}/shares`);
+      if (!listEl.isConnected) return;
+      currentShares = data.shares || [];
+      listEl.innerHTML = currentShares.length
+        ? currentShares.map(shareRowMarkup).join('')
+        : `<p class="share-empty">${escapeHtml(t('share.empty'))}</p>`;
+    } catch (error) {
+      if (!listEl.isConnected) return;
+      listEl.innerHTML = `<div class="form-error">${ic('alert')}<span>${escapeHtml(error.message)}</span></div>`;
+    }
+  };
+
+  listEl?.addEventListener('click', async (event) => {
+    const row = event.target.closest('[data-share-id]');
+    if (!row) return;
+    const share = currentShares.find((item) => item.id === row.dataset.shareId);
+    if (!share) return;
+    if (event.target.closest('[data-share-copy]')) {
+      const copied = await copyText(share.url || '');
+      if (copied) toast(t('share.copied'), 'success');
+      return;
+    }
+    const revokeButton = event.target.closest('[data-share-revoke]');
+    if (revokeButton) {
+      openShareRevokeConfirm(share, loadShares);
+    }
+  });
+
+  $('#share-copy-created')?.addEventListener('click', async () => {
+    const input = $('#share-created-url');
+    if (!input) return;
+    input.select();
+    const copied = await copyText(input.value || '');
+    if (copied) toast(t('share.copied'), 'success');
+  });
+
+  $('#share-created-url')?.addEventListener('focus', (event) => event.target.select());
+
+  $('#share-create-form')?.addEventListener('submit', async (event) => {
+    event.preventDefault();
+    const errorBox = $('#share-create-error');
+    errorBox.classList.add('hidden');
+    errorBox.innerHTML = '';
+    const password = $('#share-password').value;
+    const expiryValue = $('#share-expiry').value;
+    const button = $('#share-create-submit');
+    const original = button.innerHTML;
+    button.disabled = true;
+    button.innerHTML = `<span class="spinner"></span> ${escapeHtml(t('share.creating'))}`;
+    try {
+      const data = await api(`${base}/share`, {
+        method: 'POST',
+        body: {
+          password: password || null,
+          expiresInSeconds: expiryValue ? Number(expiryValue) : null,
+        },
+      });
+      if (data.share?.url) {
+        const box = $('#share-created-box');
+        box?.classList.remove('hidden');
+        const input = $('#share-created-url');
+        if (input) input.value = data.share.url;
+        const passwordInput = $('#share-password');
+        if (passwordInput) passwordInput.value = '';
+        const createdBox = $('#share-created-box');
+        createdBox?.scrollIntoView({ block: 'nearest' });
+      }
+      toast(t('share.created'), 'success');
+      await loadShares();
+    } catch (error) {
+      errorBox.classList.remove('hidden');
+      errorBox.innerHTML = `${ic('alert')}<span>${escapeHtml(error.message)}</span>`;
+    } finally {
+      button.disabled = false;
+      button.innerHTML = original;
+    }
+  });
+
+  await loadShares();
+}
+
+// ---------------------------------------------------------------------------
+// Modals and preview
+// ---------------------------------------------------------------------------
+
+function closeModal() {
+  els.modalRoot.classList.add('hidden');
+  els.modalRoot.innerHTML = '';
+}
+
+function openModalContainer(html) {
+  els.modalRoot.innerHTML = html;
+  els.modalRoot.classList.remove('hidden');
+  els.modalRoot.onclick = (event) => {
+    if (event.target === els.modalRoot) closeModal();
+  };
+  $$('[data-modal-close]', els.modalRoot).forEach((button) => {
+    button.addEventListener('click', closeModal);
+  });
+}
+
+function openPromptModal({
+  title,
+  subtitle = '',
+  label,
+  initialValue = '',
+  placeholder = '',
+  confirmLabel = t('action.save'),
+  iconName = 'edit',
+  danger = false,
+  onSubmit,
+}) {
+  openModalContainer(`
+    <div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="modal-title">
+      <div class="modal-head">
+        <div class="modal-icon ${danger ? 'danger' : ''}">${ic(iconName)}</div>
+        <div class="modal-title-wrap">
+          <h2 class="modal-title" id="modal-title">${escapeHtml(title)}</h2>
+          ${subtitle ? `<p class="modal-subtitle">${escapeHtml(subtitle)}</p>` : ''}
+        </div>
+        <button class="icon-btn" type="button" data-modal-close aria-label="${escapeHtml(t('action.close'))}">${ic('close')}</button>
+      </div>
+      <form id="prompt-form">
+        <div class="modal-body">
+          <div class="form-stack">
+            <div class="form-field">
+              <label for="modal-input">${escapeHtml(label)}</label>
+              <input id="modal-input" class="input" type="text" autocomplete="off" value="${escapeHtml(initialValue)}" placeholder="${escapeHtml(placeholder)}" />
+            </div>
+            <div id="modal-error" class="form-error hidden"></div>
+          </div>
+        </div>
+        <div class="modal-actions">
+          <button class="secondary-btn" type="button" data-modal-close>${escapeHtml(t('action.cancel'))}</button>
+          <button class="primary-btn ${danger ? 'danger-btn' : ''}" type="submit" id="modal-submit">${escapeHtml(confirmLabel)}</button>
+        </div>
+      </form>
+    </div>
+  `);
+  const input = $('#modal-input');
+  input?.focus();
+  input?.select();
+  $('#prompt-form')?.addEventListener('submit', async (event) => {
+    event.preventDefault();
+    clearModalError();
+    const value = $('#modal-input').value.trim();
+    if (!value) {
+      showModalError(t('modal.emptyName'));
+      return;
+    }
+    const button = $('#modal-submit');
+    const original = button.innerHTML;
+    button.disabled = true;
+    button.innerHTML = `<span class="spinner"></span> ${escapeHtml(t('action.processing'))}`;
+    try {
+      await onSubmit(value);
+      closeModal();
+    } catch (error) {
+      showModalError(error.message || t('modal.failed'));
+      button.disabled = false;
+      button.innerHTML = original;
+    }
+  });
+}
+
+function openConfirmModal({ title, message, confirmLabel = t('action.continue'), danger = true, iconName = 'alert', onConfirm }) {
+  openModalContainer(`
+    <div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="modal-title">
+      <div class="modal-head">
+        <div class="modal-icon ${danger ? 'danger' : ''}">${ic(iconName)}</div>
+        <div class="modal-title-wrap">
+          <h2 class="modal-title" id="modal-title">${escapeHtml(title)}</h2>
+        </div>
+        <button class="icon-btn" type="button" data-modal-close aria-label="${escapeHtml(t('action.close'))}">${ic('close')}</button>
+      </div>
+      <div class="modal-body">
+        <p class="modal-message">${escapeHtml(message)}</p>
+        <div id="modal-error" class="form-error hidden"></div>
+      </div>
+      <div class="modal-actions">
+        <button class="secondary-btn" type="button" data-modal-close>${escapeHtml(t('action.cancel'))}</button>
+        <button class="${danger ? 'danger-btn' : 'primary-btn'}" type="button" id="modal-confirm">${escapeHtml(confirmLabel)}</button>
+      </div>
+    </div>
+  `);
+  $('#modal-confirm')?.addEventListener('click', async () => {
+    clearModalError();
+    const button = $('#modal-confirm');
+    const original = button.innerHTML;
+    button.disabled = true;
+    button.innerHTML = `<span class="spinner"></span> ${escapeHtml(t('action.processing'))}`;
+    try {
+      await onConfirm();
+      closeModal();
+    } catch (error) {
+      showModalError(error.message || t('modal.failed'));
+      button.disabled = false;
+      button.innerHTML = original;
+    }
+  });
+}
+
+function showModalError(message) {
+  const box = $('#modal-error');
+  if (!box) return;
+  box.classList.remove('hidden');
+  box.innerHTML = `${ic('alert')}<span>${escapeHtml(message)}</span>`;
+}
+
+function clearModalError() {
+  const box = $('#modal-error');
+  if (!box) return;
+  box.classList.add('hidden');
+  box.innerHTML = '';
+}
+
+function openRenameFileModal(file) {
+  closeModal();
+  openPromptModal({
+    title: t('rename.title'),
+    subtitle: file.name,
+    label: t('rename.label'),
+    initialValue: file.name,
+    confirmLabel: t('rename.confirm'),
+    iconName: 'edit',
+    onSubmit: async (value) => {
+      if (value.length > 255 || /[\\/]/.test(value)) {
+        throw new Error(t('rename.invalid'));
+      }
+      await api(`/api/files/${encodeURIComponent(file.folderId)}/${encodeURIComponent(file.id)}`, {
+        method: 'PATCH',
+        body: { name: value },
+      });
+      toast(t('rename.success'), 'success');
+      await loadFiles({ silent: true });
+    },
+  });
+}
+
+function openDeleteFileModal(file) {
+  closeModal();
+  openConfirmModal({
+    title: t('deleteFile.title'),
+    message: t('deleteFile.message', {
+      name: file.name,
+      folder: file.folderName || activeFolder()?.name || '',
+    }),
+    confirmLabel: t('deleteFile.confirm'),
+    danger: true,
+    iconName: 'trash',
+    onConfirm: async () => {
+      await api(`/api/files/${encodeURIComponent(file.folderId)}/${encodeURIComponent(file.id)}`, {
+        method: 'DELETE',
+      });
+      toast(t('deleteFile.success'), 'success');
+      await refreshFolders();
+      await loadFiles({ silent: true });
+    },
+  });
+}
+
+function openNewFolderModal(presetParentId = undefined) {
+  const active = activeFolder();
+  const selectedParent =
+    presetParentId !== undefined ? (presetParentId || '') : (active ? active.id : '');
+  const parentFolder = state.folders.find((folder) => folder.id === selectedParent) || null;
+  openModalContainer(`
+    <div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="modal-title">
+      <div class="modal-head">
+        <div class="modal-icon">${ic('folder')}</div>
+        <div class="modal-title-wrap">
+          <h2 class="modal-title" id="modal-title">${escapeHtml(t('newFolder.title'))}</h2>
+          <p class="modal-subtitle">${escapeHtml(parentFolder ? t('newFolder.subtitleParent', { name: parentFolder.name }) : t('newFolder.subtitleRoot'))}</p>
+        </div>
+        <button class="icon-btn" type="button" data-modal-close aria-label="${escapeHtml(t('action.close'))}">${ic('close')}</button>
+      </div>
+      <form id="new-folder-form">
+        <div class="modal-body">
+          <div class="form-stack">
+            <div class="form-field">
+              <label for="new-folder-name">${escapeHtml(t('newFolder.nameLabel'))}</label>
+              <input id="new-folder-name" class="input" type="text" autocomplete="off" placeholder="${escapeHtml(t('newFolder.namePlaceholder'))}" />
+            </div>
+            <div class="form-field">
+              <label for="new-folder-parent">${escapeHtml(t('newFolder.locationLabel'))}</label>
+              <select id="new-folder-parent" class="select">${folderTreeOptions(selectedParent)}</select>
+              <span class="hint">${escapeHtml(t('newFolder.hint'))}</span>
+            </div>
+            <div id="modal-error" class="form-error hidden"></div>
+          </div>
+        </div>
+        <div class="modal-actions">
+          <button class="secondary-btn" type="button" data-modal-close>${escapeHtml(t('action.cancel'))}</button>
+          <button class="primary-btn" type="submit" id="new-folder-submit">${ic('plus')} ${escapeHtml(t('newFolder.submit'))}</button>
+        </div>
+      </form>
+    </div>
+  `);
+  const nameInput = $('#new-folder-name');
+  nameInput?.focus();
+  $('#new-folder-form')?.addEventListener('submit', async (event) => {
+    event.preventDefault();
+    clearModalError();
+    const name = $('#new-folder-name').value.trim();
+    const parentId = $('#new-folder-parent').value || null;
+    if (!name) {
+      showModalError(t('newFolder.errEmpty'));
+      return;
+    }
+    if (name.length > 100) {
+      showModalError(t('newFolder.errLong'));
+      return;
+    }
+    const button = $('#new-folder-submit');
+    const original = button.innerHTML;
+    button.disabled = true;
+    button.innerHTML = `<span class="spinner"></span> ${escapeHtml(t('newFolder.creating'))}`;
+    try {
+      const data = await api('/api/folders', {
+        method: 'POST',
+        body: { name, parentId },
+      });
+      closeModal();
+      toast(t('newFolder.success', { name }), 'success');
+      state.activeFolderId = data.folder.id;
+      state.search = '';
+      state.page = 1;
+      els.searchInput.value = '';
+      saveLocal('active_folder', state.activeFolderId);
+      await refreshFolders();
+      await loadFiles();
+      startPollingIfNeeded();
+    } catch (error) {
+      showModalError(error.message || t('newFolder.failed'));
+      button.disabled = false;
+      button.innerHTML = original;
+    }
+  });
+}
+
+function openDeleteFolderModal() {
+  const folder = activeFolder();
+  if (!folder || folder.kind === 'home') return;
+  const parent = parentFolderOf(folder);
+  openConfirmModal({
+    title: t('deleteFolder.title'),
+    message: t(
+      directSubfolders(folder.id).length
+        ? 'deleteFolder.messageChildren'
+        : 'deleteFolder.message',
+      { name: folder.name },
+    ),
+    confirmLabel: t('deleteFolder.confirm'),
+    danger: true,
+    iconName: 'trash',
+    onConfirm: async () => {
+      await api(`/api/folders/${encodeURIComponent(folder.id)}`, { method: 'DELETE' });
+      toast(t('deleteFolder.success', { name: folder.name }), 'success');
+      state.activeFolderId = parent ? parent.id : OVERVIEW_ID;
+      state.search = '';
+      els.searchInput.value = '';
+      state.page = 1;
+      saveLocal('active_folder', state.activeFolderId);
+      await refreshFolders();
+      await loadFiles();
+    },
+  });
+}
+
+function previewFallbackHtml(file, title, description) {
+  return `
+    <div class="preview-fallback">
+      <span class="file-glyph kind-${escapeHtml(file.kind || 'file')}">${ic(kindIcon(file))}</span>
+      <h3>${escapeHtml(title)}</h3>
+      <p>${escapeHtml(description)}</p>
+      <button class="primary-btn" type="button" data-preview-download>${ic('download')} ${escapeHtml(t('preview.download'))}</button>
+    </div>
+  `;
+}
+
+function openPreview(file) {
+  const rawUrl = fileRawUrl(file);
+  const ext = String(file.ext || '').toLowerCase();
+  const mime = String(file.mimeType || '').toLowerCase();
+  const locked = file.isProtected || file.kind === 'protected';
+  let bodyHtml;
+
+  if (locked) {
+    bodyHtml = previewFallbackHtml(
+      file,
+      t('preview.lockedTitle'),
+      t('preview.lockedBody'),
+    );
+  } else if (file.kind === 'image' && PREVIEWABLE_IMAGE_EXTS.has(ext)) {
+    bodyHtml = `<div class="preview-stage"><img class="preview-image" src="${rawUrl}" alt="${escapeHtml(file.name)}" /></div>`;
+  } else if (file.kind === 'video') {
+    bodyHtml = `<div class="preview-stage"><video class="preview-video" controls preload="metadata" src="${rawUrl}"></video></div>`;
+  } else if (file.kind === 'audio') {
+    bodyHtml = `<div class="preview-stage"><audio class="preview-audio" controls src="${rawUrl}"></audio></div>`;
+  } else if (file.kind === 'pdf') {
+    bodyHtml = `<div class="preview-stage"><iframe class="preview-pdf" src="${rawUrl}" title="${escapeHtml(file.name)}"></iframe></div>`;
+  } else if (
+    file.kind === 'text' ||
+    mime.startsWith('text/') ||
+    mime === 'application/json' ||
+    mime === 'application/xml' ||
+    TEXT_LIKE_EXTS.has(ext)
+  ) {
+    if (file.size > 2 * 1024 * 1024) {
+      bodyHtml = previewFallbackHtml(
+        file,
+        t('preview.tooLargeTitle'),
+        t('preview.tooLargeBody'),
+      );
+    } else {
+      bodyHtml = `<div class="preview-stage"><pre class="preview-text" id="preview-text">${escapeHtml(t('preview.loadingText'))}</pre></div>`;
+    }
+  } else {
+    bodyHtml = previewFallbackHtml(
+      file,
+      t('preview.unavailableTitle'),
+      t('preview.unavailableBody'),
+    );
+  }
+
+  openModalContainer(`
+    <div class="modal-card wide preview-modal" role="dialog" aria-modal="true" aria-labelledby="modal-title">
+      <div class="modal-head">
+        <div class="modal-icon kind-${escapeHtml(file.kind || 'file')}">${ic(kindIcon(file))}</div>
+        <div class="modal-title-wrap">
+          <h2 class="modal-title" id="modal-title">${escapeHtml(file.name)}</h2>
+          <p class="modal-subtitle">
+            ${formatBytes(file.size)} · ${formatDate(file.createdAt, true)}${file.folderName ? ` · ${escapeHtml(file.folderName)}` : ''}
+          </p>
+        </div>
+        <div class="modal-head-actions">
+          <button class="icon-btn" type="button" data-preview-share title="${escapeHtml(t('action.share'))}">${ic('share')}</button>
+          <button class="icon-btn" type="button" data-preview-download title="${escapeHtml(t('action.download'))}">${ic('download')}</button>
+          <button class="icon-btn" type="button" data-preview-rename title="${escapeHtml(t('action.rename'))}">${ic('edit')}</button>
+          <button class="icon-btn" type="button" data-preview-delete title="${escapeHtml(t('action.delete'))}">${ic('trash')}</button>
+          <button class="icon-btn" type="button" data-modal-close title="${escapeHtml(t('action.close'))}">${ic('close')}</button>
+        </div>
+      </div>
+      <div class="modal-body">${bodyHtml}</div>
+    </div>
+  `);
+
+  $$('[data-preview-download]', els.modalRoot).forEach((button) => {
+    button.addEventListener('click', () => downloadFile(file));
+  });
+  $('[data-preview-share]', els.modalRoot)?.addEventListener('click', () => openShareFileModal(file));
+  $('[data-preview-rename]', els.modalRoot)?.addEventListener('click', () => openRenameFileModal(file));
+  $('[data-preview-delete]', els.modalRoot)?.addEventListener('click', () => openDeleteFileModal(file));
+
+  const textTarget = $('#preview-text');
+  if (textTarget) {
+    fetch(rawUrl, { credentials: 'same-origin' })
+      .then(async (response) => {
+        if (!response.ok) throw new Error(t('preview.loadFailed'));
+        return response.text();
+      })
+      .then((text) => {
+        if (!$('#preview-text')) return;
+        $('#preview-text').textContent = text.slice(0, 400_000);
+      })
+      .catch((error) => {
+        if (!$('#preview-text')) return;
+        $('#preview-text').textContent = error.message || t('preview.loadFailed');
+      });
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Uploads
+// ---------------------------------------------------------------------------
+
+function showUploadDrawer() {
+  els.uploadDrawer.classList.remove('hidden');
+  if (!els.uploadDrawer.querySelector('.upload-list')) {
+    els.uploadDrawer.innerHTML = `
+      <div class="upload-drawer-head">
+        <span id="upload-drawer-title">${escapeHtml(t('upload.drawerTitle'))}</span>
+        <button class="mini-btn" type="button" data-close-upload>${escapeHtml(t('action.close'))}</button>
+      </div>
+      <div class="upload-list" id="upload-list"></div>
+    `;
+  }
+}
+
+function hideUploadDrawer() {
+  if (state.uploadDrawerTimer) {
+    clearTimeout(state.uploadDrawerTimer);
+    state.uploadDrawerTimer = null;
+  }
+  els.uploadDrawer.classList.add('hidden');
+  els.uploadDrawer.innerHTML = '';
+}
+
+function createUploadItem(name) {
+  showUploadDrawer();
+  const list = $('#upload-list');
+  const item = document.createElement('div');
+  item.className = 'upload-item';
+  item.innerHTML = `
+    <div class="upload-item-top">
+      <span class="upload-item-name">${escapeHtml(name)}</span>
+      <span class="upload-item-status">${escapeHtml(t('upload.waiting'))}</span>
+    </div>
+    <div class="progress-track"><div class="progress-fill"></div></div>
+  `;
+  list.appendChild(item);
+  const status = item.querySelector('.upload-item-status');
+  const fill = item.querySelector('.progress-fill');
+  return {
+    setProgress(ratio, label = '') {
+      const pct = Math.round(Math.max(0, Math.min(1, ratio)) * 100);
+      fill.style.width = `${pct}%`;
+      status.textContent = label ? `${label} · ${pct}%` : `${pct}%`;
+    },
+    setStatus(text, mode = '') {
+      status.textContent = text;
+      item.classList.toggle('done', mode === 'done');
+      item.classList.toggle('error', mode === 'error');
+      if (mode === 'done') fill.style.width = '100%';
+    },
+  };
+}
+
+function createUploadId() {
+  try {
+    if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
+      return crypto.randomUUID();
+    }
+  } catch {
+    // Fall back to a random client id when randomUUID is unavailable.
+  }
+  return `u-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 12)}`;
+}
+
+function uploadOne(file, folderId, itemApi) {
+  return new Promise((resolve, reject) => {
+    const uploadId = createUploadId();
+    let finished = false;
+    let pollTimer = null;
+    let serverPhaseActive = false;
+
+    const stopProgress = () => {
+      finished = true;
+      if (pollTimer) clearTimeout(pollTimer);
+      pollTimer = null;
+    };
+
+    const pollProgress = async () => {
+      if (finished) return;
+      try {
+        const response = await fetch(
+          `/api/uploads/${encodeURIComponent(uploadId)}/progress`,
+          { credentials: 'same-origin' },
+        );
+        if (response.status === 401) {
+          stopProgress();
+          handleSessionExpired();
+          reject(new ApiError(t('upload.sessionExpired'), 'UNAUTHORIZED', 401));
+          return;
+        }
+        if (response.ok) {
+          const data = await response.json();
+          if (finished) return;
+          if (data.phase === 'telegram' || data.phase === 'finalizing' || data.phase === 'done') {
+            serverPhaseActive = true;
+            const ratio = Math.min(0.99, Math.max(0, Number(data.ratio) || 0));
+            itemApi.setProgress(
+              ratio,
+              t(data.phase === 'finalizing' ? 'upload.phaseFinalizing' : 'upload.phaseTelegram'),
+            );
+          }
+        }
+      } catch {
+        // Transient progress poll failure; keep upload running.
+      }
+      if (!finished) pollTimer = setTimeout(pollProgress, 450);
+    };
+
+    const xhr = new XMLHttpRequest();
+    xhr.open('POST', `/api/folders/${encodeURIComponent(folderId)}/upload`);
+    xhr.withCredentials = true;
+    xhr.setRequestHeader('X-Upload-Id', uploadId);
+    itemApi.setProgress(0, t('upload.phaseSending'));
+    xhr.upload.onprogress = (event) => {
+      if (finished || serverPhaseActive || !event.lengthComputable) return;
+      const ratio = event.loaded / event.total;
+      itemApi.setProgress(
+        Math.min(0.99, ratio),
+        ratio >= 0.995 ? t('upload.phaseWaiting') : t('upload.phaseSending'),
+      );
+    };
+    xhr.onerror = () => {
+      stopProgress();
+      reject(new ApiError(t('upload.networkError'), 'NETWORK', 0));
+    };
+    xhr.onabort = () => {
+      stopProgress();
+      reject(new ApiError(t('upload.aborted'), 'ABORTED', 0));
+    };
+    xhr.onload = () => {
+      stopProgress();
+      let payload = null;
+      try {
+        payload = JSON.parse(xhr.responseText);
+      } catch {
+        payload = null;
+      }
+      if (xhr.status >= 200 && xhr.status < 300) {
+        resolve(payload?.file || null);
+      } else if (xhr.status === 401) {
+        handleSessionExpired();
+        reject(new ApiError(t('upload.sessionExpired'), 'UNAUTHORIZED', 401));
+      } else {
+        reject(
+          new ApiError(
+            payload?.error || t('upload.httpFailed', { status: xhr.status }),
+            payload?.code || 'UPLOAD_FAILED',
+            xhr.status,
+          ),
+        );
+      }
+    };
+    pollTimer = setTimeout(pollProgress, 350);
+    const form = new FormData();
+    form.append('file', file, file.name);
+    xhr.send(form);
+  });
+}
+
+async function handleUploadFiles(fileList) {
+  const files = [...fileList].filter((file) => file && file.name);
+  if (!files.length) return;
+  const folder = activeFolder();
+  if (!folder) {
+    toast(t('upload.openFolderFirst'), 'info');
+    return;
+  }
+  if (state.uploadDrawerTimer) {
+    clearTimeout(state.uploadDrawerTimer);
+    state.uploadDrawerTimer = null;
+  }
+  let successCount = 0;
+  const errors = [];
+  for (const file of files) {
+    const itemApi = createUploadItem(file.name);
+    itemApi.setStatus(t('upload.uploading'));
+    try {
+      await uploadOne(file, folder.id, itemApi);
+      itemApi.setStatus(t('upload.done'), 'done');
+      successCount += 1;
+    } catch (error) {
+      itemApi.setStatus(error.message || t('upload.failed'), 'error');
+      errors.push({ name: file.name, message: error.message || t('upload.defaultError') });
+      if (error.status === 401) break;
+    }
+  }
+  if (successCount > 0) {
+    toast(t('upload.successToast', { count: successCount, folder: folder.name }), 'success');
+    await refreshFolders();
+    await loadFiles({ silent: true });
+  }
+  if (errors.length > 0) {
+    toast(t('upload.errorsToast', { count: errors.length, error: errors[0].message }), 'error');
+  }
+  state.uploadDrawerTimer = setTimeout(hideUploadDrawer, errors.length ? 8000 : 4500);
+}
+
+// ---------------------------------------------------------------------------
+// Sync actions
+// ---------------------------------------------------------------------------
+
+function openFolder(folderId, { closeMobile = true } = {}) {
+  const id = String(folderId);
+  if (closeMobile) closeSidebar();
+  if (id === state.activeFolderId) {
+    if (id === OVERVIEW_ID && state.search.trim()) {
+      state.search = '';
+      els.searchInput.value = '';
+      state.page = 1;
+      updateHeader();
+      renderContent();
+      loadFiles();
+    }
+    return;
+  }
+  state.activeFolderId = id;
+  state.page = 1;
+  state.search = '';
+  state.activeSync = null;
+  els.searchInput.value = '';
+  saveLocal('active_folder', id);
+  state.files = [];
+  state.fileMap = new Map();
+  state.total = 0;
+  state.totalPages = 1;
+  renderSidebar();
+  updateHeader();
+  renderContent();
+  loadFiles();
+}
+
+async function syncFolderById(folderId) {
+  try {
+    const data = await api(`/api/folders/${encodeURIComponent(folderId)}/sync`, { method: 'POST' });
+    if (String(folderId) === state.activeFolderId) {
+      state.activeSync = data.sync || { syncing: true };
+    }
+    updateSyncUI();
+    startPollingIfNeeded();
+    await loadFiles({ silent: true });
+  } catch (error) {
+    toast(error.message, 'error');
+    updateSyncUI();
+  }
+}
+
+async function syncActiveFolder() {
+  if (state.activeFolderId === OVERVIEW_ID) {
+    return syncAllFolders();
+  }
+  const folder = activeFolder();
+  if (!folder) return;
+  await syncFolderById(folder.id);
+}
+
+async function syncAllFolders() {
+  try {
+    toast(t('sync.startingAll'), 'info');
+    const overview = await api('/api/sync', { method: 'POST' });
+    state.sync = overview;
+    updateSyncUI();
+    startPollingIfNeeded();
+    await loadFiles({ silent: true });
+  } catch (error) {
+    toast(error.message, 'error');
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Event wiring
+// ---------------------------------------------------------------------------
+
+function bindEvents() {
+  els.backupBtn.addEventListener('click', openBackupModal);
+
+  els.themeToggleBtn.addEventListener('click', () => {
+    setTheme(state.theme === 'light' ? 'dark' : 'light');
+  });
+
+  els.logoutBtn.addEventListener('click', () => {
+    openConfirmModal({
+      title: t('logout.title'),
+      message: t('logout.message'),
+      confirmLabel: t('logout.confirm'),
+      danger: false,
+      iconName: 'logout',
+      onConfirm: async () => {
+        await api('/api/auth/logout', { method: 'POST' });
+        window.location.reload();
+      },
+    });
+  });
+
+  els.disconnectTelegramBtn.addEventListener('click', () => {
+    openConfirmModal({
+      title: t('disconnect.title'),
+      message: t('disconnect.message'),
+      confirmLabel: t('disconnect.confirm'),
+      danger: true,
+      iconName: 'disconnect',
+      onConfirm: async () => {
+        const result = await api('/api/telegram/logout', { method: 'POST' });
+        state.status = result.status;
+        state.folders = [];
+        state.files = [];
+        state.discoveryRequested = false;
+        hideUploadDrawer();
+        showTelegramConnect(result.telegram);
+      },
+    });
+  });
+
+  els.archiveFoldersBtn.addEventListener('click', () => {
+    openConfirmModal({
+      title: t('archive.title'),
+      message: t('archive.message'),
+      confirmLabel: t('archive.confirm'),
+      danger: false,
+      iconName: 'archive',
+      onConfirm: async () => {
+        const result = await api('/api/folders/archive', { method: 'POST' });
+        if (result.archived > 0) {
+          toast(t('archive.success', { count: result.archived }), 'success');
+        } else if (result.total === 0) {
+          toast(t('archive.empty'), 'info');
+        } else {
+          toast(t('archive.none'), 'error');
+        }
+        if (result.skipped > 0) {
+          toast(t('archive.skipped', { count: result.skipped }), 'error');
+        }
+      },
+    });
+  });
+
+  els.newFolderBtn.addEventListener('click', () => {
+    closeSidebar();
+    openNewFolderModal();
+  });
+
+  els.newSubfolderBtn.addEventListener('click', () => {
+    const folder = activeFolder();
+    if (folder) openNewFolderModal(folder.id);
+  });
+
+  els.menuBtn.addEventListener('click', openSidebar);
+  els.sidebarCloseBtn.addEventListener('click', closeSidebar);
+  els.sidebarOverlay.addEventListener('click', closeSidebar);
+
+  els.folderNav.addEventListener('click', (event) => {
+    const button = event.target.closest('[data-folder-id]');
+    if (!button) return;
+    openFolder(button.dataset.folderId);
+  });
+
+  els.backToFoldersBtn.addEventListener('click', () => {
+    const folder = activeFolder();
+    const parent = parentFolderOf(folder);
+    openFolder(parent ? parent.id : OVERVIEW_ID, { closeMobile: false });
+  });
+
+  els.folderBreadcrumb.addEventListener('click', (event) => {
+    if (event.target.closest('[data-breadcrumb-overview]')) {
+      openFolder(OVERVIEW_ID, { closeMobile: false });
+      return;
+    }
+    const crumb = event.target.closest('[data-breadcrumb-folder]');
+    if (crumb) openFolder(crumb.dataset.breadcrumbFolder, { closeMobile: false });
+  });
+
+  els.deleteFolderBtn.addEventListener('click', openDeleteFolderModal);
+
+  let searchTimer = null;
+  els.searchInput.addEventListener('input', () => {
+    // Capture the query immediately so an unrelated header refresh while the
+    // debounce timer is pending cannot reset the field back to the old query.
+    state.search = els.searchInput.value.trim();
+    state.page = 1;
+    if (searchTimer) clearTimeout(searchTimer);
+    searchTimer = setTimeout(() => {
+      loadFiles();
+    }, 250);
+  });
+  els.searchInput.addEventListener('keydown', (event) => {
+    if (event.key === 'Enter') {
+      event.preventDefault();
+      if (searchTimer) clearTimeout(searchTimer);
+      state.search = els.searchInput.value.trim();
+      state.page = 1;
+      loadFiles();
+    } else if (event.key === 'Escape') {
+      els.searchInput.value = '';
+      state.search = '';
+      state.page = 1;
+      loadFiles();
+    }
+  });
+
+  els.searchScopeBtn.addEventListener('click', () => {
+    state.searchScope = state.searchScope === 'all' ? 'folder' : 'all';
+    saveLocal('search_scope', state.searchScope);
+    updateHeader();
+    if (state.search) {
+      state.page = 1;
+      loadFiles();
+    }
+  });
+
+  els.sortSelect.addEventListener('change', () => {
+    state.sort = els.sortSelect.value;
+    saveLocal('sort', state.sort);
+    state.page = 1;
+    loadFiles();
+  });
+
+  els.sortOrderBtn.addEventListener('click', () => {
+    state.order = state.order === 'asc' ? 'desc' : 'asc';
+    saveLocal('order', state.order);
+    updateHeader();
+    state.page = 1;
+    loadFiles();
+  });
+
+  els.viewToggleBtn.addEventListener('click', () => {
+    state.view = state.view === 'grid' ? 'list' : 'grid';
+    saveLocal('view', state.view);
+    updateHeader();
+    renderContent();
+  });
+
+  els.refreshBtn.addEventListener('click', syncActiveFolder);
+  els.syncAllBtn.addEventListener('click', syncAllFolders);
+
+  els.syncBanner.addEventListener('click', (event) => {
+    if (event.target.closest('[data-sync-retry]')) syncActiveFolder();
+  });
+
+  els.uploadBtn.addEventListener('click', () => {
+    if (!activeFolder()) return;
+    els.fileInput.click();
+  });
+  els.fileInput.addEventListener('change', () => {
+    const files = [...els.fileInput.files];
+    els.fileInput.value = '';
+    handleUploadFiles(files);
+  });
+
+  els.contentArea.addEventListener('click', (event) => {
+    if (event.target.closest('[data-empty-upload]')) {
+      els.fileInput.click();
+      return;
+    }
+    if (event.target.closest('[data-empty-new-folder]')) {
+      openNewFolderModal();
+      return;
+    }
+    if (event.target.closest('[data-retry-load]')) {
+      loadFiles();
+      return;
+    }
+    if (event.target.closest('[data-sync-retry]')) {
+      syncActiveFolder();
+      return;
+    }
+    const overviewSync = event.target.closest('[data-overview-sync]');
+    if (overviewSync) {
+      event.stopPropagation();
+      syncFolderById(overviewSync.dataset.overviewSync);
+      return;
+    }
+    const overviewDownload = event.target.closest('[data-overview-download]');
+    if (overviewDownload) {
+      event.stopPropagation();
+      const file = state.overviewFileMap.get(overviewDownload.dataset.overviewDownload);
+      if (file) downloadFile(file);
+      return;
+    }
+    const overviewFile = event.target.closest('[data-overview-file]');
+    if (overviewFile) {
+      const file = state.overviewFileMap.get(overviewFile.dataset.overviewFile);
+      if (file) openPreview(file);
+      return;
+    }
+    const newSubfolder = event.target.closest('[data-new-subfolder]');
+    if (newSubfolder) {
+      event.stopPropagation();
+      openNewFolderModal(newSubfolder.dataset.newSubfolder);
+      return;
+    }
+    const openFolderEl = event.target.closest('[data-open-folder]');
+    if (openFolderEl) {
+      openFolder(openFolderEl.dataset.openFolder);
+      return;
+    }
+    const actionEl = event.target.closest('[data-action]');
+    const item = event.target.closest('[data-file-key]');
+    if (item) {
+      const file = state.fileMap.get(item.dataset.fileKey);
+      if (actionEl) {
+        event.stopPropagation();
+        handleFileAction(actionEl.dataset.action, file);
+      } else if (file) {
+        openPreview(file);
+      }
+    }
+  });
+
+  els.contentArea.addEventListener('keydown', (event) => {
+    if (event.key !== 'Enter' && event.key !== ' ') return;
+    if (event.target.closest('button, a, input, textarea, select')) return;
+    const item = event.target.closest('[data-file-key]');
+    if (!item) return;
+    event.preventDefault();
+    const file = state.fileMap.get(item.dataset.fileKey);
+    if (file) openPreview(file);
+  });
+
+  els.contentArea.addEventListener(
+    'error',
+    (event) => {
+      const target = event.target;
+      if (target instanceof HTMLImageElement && target.closest('.file-preview')) {
+        target.closest('.file-preview').classList.add('image-failed');
+      }
+    },
+    true,
+  );
+
+  els.uploadDrawer.addEventListener('click', (event) => {
+    if (event.target.closest('[data-close-upload]')) hideUploadDrawer();
+  });
+
+  document.addEventListener('keydown', (event) => {
+    if (event.key === 'Escape') {
+      const confirmLayer = els.modalRoot.querySelector('.confirm-overlay');
+      if (confirmLayer) {
+        confirmLayer.remove();
+        return;
+      }
+      if (!els.modalRoot.classList.contains('hidden')) {
+        closeModal();
+        return;
+      }
+      if (els.sidebar.classList.contains('open')) closeSidebar();
+      return;
+    }
+    if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'k') {
+      if (!els.driveShell.classList.contains('hidden')) {
+        event.preventDefault();
+        els.searchInput.focus();
+        els.searchInput.select();
+      }
+    }
+  });
+
+  // Drag and drop upload
+  let dragDepth = 0;
+  const hasFiles = (event) => [...(event.dataTransfer?.types || [])].includes('Files');
+  const showDrop = () => {
+    const folder = activeFolder();
+    els.dropTargetLabel.textContent = folder ? t('drop.target', { name: folder.name }) : '';
+    els.dropOverlay.classList.remove('hidden');
+    els.contentArea.classList.add('dragging');
+  };
+  const hideDrop = () => {
+    dragDepth = 0;
+    els.dropOverlay.classList.add('hidden');
+    els.contentArea.classList.remove('dragging');
+  };
+  els.driveShell.addEventListener('dragenter', (event) => {
+    if (!hasFiles(event)) return;
+    event.preventDefault();
+    dragDepth += 1;
+    showDrop();
+  });
+  els.driveShell.addEventListener('dragover', (event) => {
+    if (!hasFiles(event)) return;
+    event.preventDefault();
+    event.dataTransfer.dropEffect = 'copy';
+  });
+  els.driveShell.addEventListener('dragleave', (event) => {
+    if (!hasFiles(event)) return;
+    dragDepth -= 1;
+    if (dragDepth <= 0) hideDrop();
+  });
+  els.driveShell.addEventListener('drop', (event) => {
+    if (!hasFiles(event)) return;
+    event.preventDefault();
+    hideDrop();
+    const files = [...(event.dataTransfer?.files || [])];
+    if (files.length) handleUploadFiles(files);
+  });
+}
+
+function openSidebar() {
+  els.sidebar.classList.add('open');
+  els.sidebarOverlay.classList.remove('hidden');
+}
+
+function closeSidebar() {
+  els.sidebar.classList.remove('open');
+  els.sidebarOverlay.classList.add('hidden');
+}
+
+async function init() {
+  cacheElements();
+  initLanguage();
+  setTheme(state.theme);
+  bindEvents();
+  showScreen('boot');
+  try {
+    const auth = await api('/api/auth/status');
+    state.auth = auth;
+    if (auth.requiresSetup) {
+      showSetup();
+    } else if (!auth.authenticated) {
+      showLogin();
+    } else {
+      await bootDrive();
+    }
+  } catch (error) {
+    showScreen('auth');
+    els.authContent.innerHTML = `
+      <h1 class="auth-title">${t('init.errorTitle')}</h1>
+      <p class="auth-subtitle">${escapeHtml(error.message || t('init.errorDefault'))}</p>
+      <button class="primary-btn btn-block" type="button" id="retry-init">${ic('refresh')} ${t('init.reload')}</button>
+    `;
+    $('#retry-init')?.addEventListener('click', () => window.location.reload());
+  }
+}
+
+init();

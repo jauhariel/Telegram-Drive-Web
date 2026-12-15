@@ -1,0 +1,21 @@
+services:
+  telegram-drive-web:
+    build: .
+    restart: unless-stopped
+    ports:
+      # Only bind to loopback and put Caddy/Nginx with HTTPS in front.
+      # Change to "8787:8787" only if you understand the risk of exposing
+      # the panel without TLS.
+      - "127.0.0.1:8787:8787"
+    environment:
+      HOST: 0.0.0.0
+      PORT: 8787
+      DATA_DIR: /app/data
+      # Set these when serving behind an HTTPS reverse proxy:
+      # COOKIE_SECURE: "true"
+      # PUBLIC_URL: "https://drive.example.com"
+      # COOKIE_SECURE: "false" # only for plain HTTP testing on localhost
+      # WEB_DEMO: "1"          # UI preview without Telegram
+    volumes:
+      # On the VPS run: mkdir -p data && sudo chown -R 1000:1000 data
+      - ./data:/app/data

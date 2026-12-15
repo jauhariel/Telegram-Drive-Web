@@ -1,0 +1,7 @@
+node_modules
+data
+data-test
+.env
+*.log
+scripts
+public/app.js.map
