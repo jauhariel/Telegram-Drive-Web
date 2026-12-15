@@ -386,9 +386,13 @@ export function createApp({
     res.setHeader('X-Frame-Options', 'DENY');
     res.setHeader('Referrer-Policy', 'no-referrer');
     res.setHeader('Permissions-Policy', 'camera=(), microphone=(), geolocation=()');
+    // The public share page never loads the Turnstile widget, so keep its CSP
+    // limited to same-origin assets. The admin panel needs Cloudflare's script
+    // and iframe origins for Turnstile verification.
+    const challenge = req.path.startsWith('/s/') ? '' : ' https://challenges.cloudflare.com';
     res.setHeader(
       'Content-Security-Policy',
-      "default-src 'self'; img-src 'self' data: blob:; media-src 'self' blob:; frame-src 'self' blob:; style-src 'self' 'unsafe-inline'; script-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'self'; object-src 'none'",
+      `default-src 'self'; img-src 'self' data: blob:; media-src 'self' blob:; frame-src 'self' blob:${challenge}; style-src 'self' 'unsafe-inline'; script-src 'self'${challenge}; connect-src 'self'${challenge}; base-uri 'none'; form-action 'self'; object-src 'none'`,
     );
     next();
   });

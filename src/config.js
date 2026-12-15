@@ -58,4 +58,10 @@ export const config = {
   telegramIdleTimeoutSeconds: parsePositiveInt(process.env.TELEGRAM_IDLE_TIMEOUT_SECONDS, 90),
   telegramUseIpv6: parseBool(process.env.TELEGRAM_USE_IPV6, false),
   telegramArchiveNewFolders: parseBool(process.env.TELEGRAM_ARCHIVE_NEW_FOLDERS, true),
+  turnstileSiteKey: (process.env.TURNSTILE_SITE_KEY || '').trim(),
+  turnstileSecretKey: (process.env.TURNSTILE_SECRET_KEY || '').trim(),
+  turnstileVerifyUrl: (
+    process.env.TURNSTILE_VERIFY_URL ||
+    'https://challenges.cloudflare.com/turnstile/v0/siteverify'
+  ).trim(),
 };

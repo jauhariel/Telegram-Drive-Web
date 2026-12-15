@@ -221,6 +221,17 @@ WEB_DEMO=1 DATA_DIR=./data-demo npm start
 数据库丢失，可通过 **同步所有文件夹** 重建索引。请为 Telegram 中的重要文件保留单独的
 备份。
 
+## Cloudflare Turnstile 验证码（可选）
+
+为防止管理员设置和登录面板被自动化尝试攻击，请在 Cloudflare 控制台中为面板域名创建 Turnstile 小部件，然后在 `.env` 中设置两个密钥：
+
+```env
+TURNSTILE_SITE_KEY=你的站点密钥
+TURNSTILE_SECRET_KEY=你的密钥
+```
+
+重新启动服务。设置和登录页面会显示 Cloudflare 验证，服务器在检查密码前会先验证令牌。将两个变量都留空可禁用验证码；如果只设置其中一个，服务器将拒绝启动。在反向代理后面请保持 `TRUST_PROXY=true`，以便正确传递客户端 IP。仅用于自动化测试时，可用 `TURNSTILE_VERIFY_URL` 覆盖验证端点。
+
 ## 安全性
 
 - 在反向代理/域名后使用分享链接时，请设置 `PUBLIC_URL`（例如

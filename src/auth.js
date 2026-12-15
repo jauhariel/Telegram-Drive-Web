@@ -1,5 +1,10 @@
 import { config } from './config.js';
 import { hashPassword, randomToken, sha256, verifyPassword } from './crypto.js';
+import { turnstilePublicConfig, verifyTurnstile } from './turnstile.js';
+
+function asyncRoute(handler) {
+  return (req, res, next) => Promise.resolve(handler(req, res, next)).catch(next);
+}
 
 export const COOKIE_NAME = 'tdw_session';
 const PASSWORD_SETTING = 'admin_password_hash';
@@ -126,56 +131,73 @@ export function registerAuthRoutes(app, store) {
       authenticated: Boolean(active),
       demoMode: config.demoMode,
       version: config.version,
+      turnstile: turnstilePublicConfig(config),
     });
   });
 
-  app.post('/api/auth/setup', (req, res) => {
-    if (hasAdminPassword(store)) {
-      return res.status(409).json({
-        error: 'Admin password is already configured',
-        code: 'ALREADY_CONFIGURED',
+  app.post(
+    '/api/auth/setup',
+    asyncRoute(async (req, res) => {
+      if (hasAdminPassword(store)) {
+        return res.status(409).json({
+          error: 'Admin password is already configured',
+          code: 'ALREADY_CONFIGURED',
+        });
+      }
+      const password = typeof req.body?.password === 'string' ? req.body.password : '';
+      if (password.length < 8) {
+        return res.status(400).json({
+          error: 'Use a password with at least 8 characters',
+          code: 'PASSWORD_TOO_SHORT',
+        });
+      }
+      if (password.length > 256) {
+        return res.status(400).json({ error: 'Password is too long', code: 'PASSWORD_TOO_LONG' });
+      }
+      await verifyTurnstile({
+        token: req.body?.turnstileToken,
+        remoteIp: req.ip || req.socket?.remoteAddress,
+        appConfig: config,
       });
-    }
-    const password = typeof req.body?.password === 'string' ? req.body.password : '';
-    if (password.length < 8) {
-      return res.status(400).json({
-        error: 'Use a password with at least 8 characters',
-        code: 'PASSWORD_TOO_SHORT',
-      });
-    }
-    if (password.length > 256) {
-      return res.status(400).json({ error: 'Password is too long', code: 'PASSWORD_TOO_LONG' });
-    }
-    store.setSetting(PASSWORD_SETTING, hashPassword(password));
-    createAppSession(req, res, store);
-    return res.json({ ok: true });
-  });
+      store.setSetting(PASSWORD_SETTING, hashPassword(password));
+      createAppSession(req, res, store);
+      return res.json({ ok: true });
+    }),
+  );
 
-  app.post('/api/auth/login', async (req, res) => {
-    const stored = store.getSetting(PASSWORD_SETTING);
-    if (!stored) {
-      return res.status(409).json({
-        error: 'Initial setup has not been completed',
-        code: 'SETUP_REQUIRED',
+  app.post(
+    '/api/auth/login',
+    asyncRoute(async (req, res) => {
+      const stored = store.getSetting(PASSWORD_SETTING);
+      if (!stored) {
+        return res.status(409).json({
+          error: 'Initial setup has not been completed',
+          code: 'SETUP_REQUIRED',
+        });
+      }
+      const ip = req.ip || req.socket?.remoteAddress || 'unknown';
+      if (loginBlocked(ip)) {
+        return res.status(429).json({
+          error: 'Too many login attempts. Try again later.',
+          code: 'RATE_LIMITED',
+        });
+      }
+      await verifyTurnstile({
+        token: req.body?.turnstileToken,
+        remoteIp: ip,
+        appConfig: config,
       });
-    }
-    const ip = req.ip || req.socket?.remoteAddress || 'unknown';
-    if (loginBlocked(ip)) {
-      return res.status(429).json({
-        error: 'Too many login attempts. Try again later.',
-        code: 'RATE_LIMITED',
-      });
-    }
-    const password = typeof req.body?.password === 'string' ? req.body.password : '';
-    if (!verifyPassword(password, stored)) {
-      recordLoginFailure(ip);
-      await new Promise((resolve) => setTimeout(resolve, 250));
-      return res.status(401).json({ error: 'Incorrect password', code: 'INVALID_PASSWORD' });
-    }
-    clearLoginFailures(ip);
-    createAppSession(req, res, store);
-    return res.json({ ok: true });
-  });
+      const password = typeof req.body?.password === 'string' ? req.body.password : '';
+      if (!verifyPassword(password, stored)) {
+        recordLoginFailure(ip);
+        await new Promise((resolve) => setTimeout(resolve, 250));
+        return res.status(401).json({ error: 'Incorrect password', code: 'INVALID_PASSWORD' });
+      }
+      clearLoginFailures(ip);
+      createAppSession(req, res, store);
+      return res.json({ ok: true });
+    }),
+  );
 
   app.post('/api/auth/logout', (req, res) => {
     const active = getSessionFromRequest(req, store);

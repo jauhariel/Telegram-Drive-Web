@@ -8,6 +8,13 @@ import { DemoProvider } from './src/providers/demo.js';
 import { TelegramProvider } from './src/providers/telegram.js';
 import { applyPendingRestore } from './src/backup.js';
 
+if (Boolean(config.turnstileSiteKey) !== Boolean(config.turnstileSecretKey)) {
+  console.error(
+    'Cloudflare Turnstile configuration is incomplete: set both TURNSTILE_SITE_KEY and TURNSTILE_SECRET_KEY (or leave both empty).',
+  );
+  process.exit(1);
+}
+
 let restoredFromBackup = false;
 try {
   restoredFromBackup = applyPendingRestore(config.dataDir);

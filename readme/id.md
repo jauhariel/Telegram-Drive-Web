@@ -227,6 +227,17 @@ Hentikan service saat menyalin file, atau gunakan backup SQLite. File asli tetap
 Telegram; indeks bisa dibangun ulang dengan **Sinkronkan semua folder** jika database hilang.
 Tetap simpan backup terpisah untuk file penting di Telegram.
 
+## Captcha Cloudflare Turnstile (opsional)
+
+Untuk melindungi panel setup dan login admin dari percobaan otomatis, buat widget Turnstile di dashboard Cloudflare untuk domain panel kamu, lalu isi kedua kunci di `.env`:
+
+```env
+TURNSTILE_SITE_KEY=site-key-kamu
+TURNSTILE_SECRET_KEY=secret-key-kamu
+```
+
+Restart service. Layar setup dan login akan menampilkan tantangan Cloudflare dan server memverifikasi token sebelum memeriksa kata sandi. Kosongkan kedua variabel untuk menonaktifkan captcha; jika hanya satu yang diisi, server menolak start. Di belakang reverse proxy, biarkan `TRUST_PROXY=true` agar IP klien diteruskan dengan benar. Khusus pengujian otomatis, `TURNSTILE_VERIFY_URL` dapat mengganti endpoint verifikasi.
+
 ## Keamanan
 
 - Saat memakai share link di belakang reverse proxy/domain, set `PUBLIC_URL` (misalnya

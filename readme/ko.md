@@ -231,6 +231,17 @@ VPS에서 백업해야 하는 것은 다음뿐입니다:
 Telegram에 안전하게 남아 있습니다. 데이터베이스를 잃어버린 경우 **모든 폴더 동기화**로
 색인을 다시 만들 수 있습니다. Telegram의 중요한 파일은 별도로 백업해 두세요.
 
+## Cloudflare Turnstile 캡차(선택 사항)
+
+관리자 설정 및 로그인 패널을 자동화된 시도로부터 보호하려면 Cloudflare 대시보드에서 패널 도메인용 Turnstile 위젯을 만들고 `.env`에 두 키를 모두 설정하세요:
+
+```env
+TURNSTILE_SITE_KEY=your-site-key
+TURNSTILE_SECRET_KEY=your-secret-key
+```
+
+서비스를 다시 시작하세요. 설정 및 로그인 화면에 Cloudflare 챌린지가 표시되고 서버는 비밀번호를 확인하기 전에 토큰을 검증합니다. 두 변수를 모두 비워 두면 캡차가 비활성화됩니다. 하나만 설정하면 서버가 시작을 거부합니다. 리버스 프록시 뒤에서는 클라이언트 IP가 올바르게 전달되도록 `TRUST_PROXY=true`를 유지하세요. 자동 테스트 전용으로 `TURNSTILE_VERIFY_URL`을 사용해 검증 엔드포인트를 재정의할 수 있습니다.
+
 ## 보안
 
 - 리버스 프록시/도메인 뒤에서 공유 링크를 사용하는 경우 `PUBLIC_URL`(예:

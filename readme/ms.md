@@ -239,6 +239,17 @@ Hentikan perkhidmatan semasa menyalin fail, atau gunakan sandaran SQLite. Fail s
 selamat di Telegram; indeks boleh dibina semula dengan **Segerakkan semua folder** jika
 pangkalan data hilang. Simpan sandaran berasingan bagi fail penting di Telegram.
 
+## Captcha Cloudflare Turnstile (pilihan)
+
+Untuk melindungi panel persediaan dan log masuk admin daripada cubaan automatik, cipta widget Turnstile dalam papan pemuka Cloudflare untuk domain panel anda, kemudian tetapkan kedua-dua kunci dalam `.env`:
+
+```env
+TURNSTILE_SITE_KEY=site-key-anda
+TURNSTILE_SECRET_KEY=secret-key-anda
+```
+
+Mulakan semula perkhidmatan. Skrin persediaan dan log masuk akan memaparkan cabaran Cloudflare dan pelayan akan mengesahkan token sebelum menyemak kata laluan. Biarkan kedua-dua pemboleh ubah kosong untuk menyahaktifkan captcha; jika hanya satu ditetapkan, pelayan enggan bermula. Di belakang proksi terbalik, kekalkan `TRUST_PROXY=true` supaya IP klien diteruskan dengan betul. Untuk ujian automatik sahaja, `TURNSTILE_VERIFY_URL` boleh menukar titik akhir pengesahan.
+
 ## Keselamatan
 
 - Apabila menggunakan pautan kongsi di belakang proksi terbalik/domain, tetapkan

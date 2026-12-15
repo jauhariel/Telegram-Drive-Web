@@ -300,7 +300,123 @@ function handleSessionExpired() {
 // Auth screens
 // ---------------------------------------------------------------------------
 
+const TURNSTILE_SCRIPT_URL =
+  'https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit';
+let turnstileWidgetId = null;
+let turnstileScriptPromise = null;
+let turnstileMountFailed = false;
+
+function turnstileEnabled() {
+  return Boolean(state.auth?.turnstile?.enabled && state.auth?.turnstile?.siteKey);
+}
+
+function turnstileMarkup(containerId) {
+  if (!turnstileEnabled()) return '';
+  return `<div class="turnstile-box"><div id="${containerId}"></div></div>`;
+}
+
+function resetTurnstile() {
+  if (window.turnstile && turnstileWidgetId !== null) {
+    try {
+      window.turnstile.remove(turnstileWidgetId);
+    } catch {
+      // Widget DOM may already have been replaced.
+    }
+  }
+  turnstileWidgetId = null;
+  turnstileMountFailed = false;
+}
+
+function resetTurnstileChallenge() {
+  if (window.turnstile && turnstileWidgetId !== null) {
+    try {
+      window.turnstile.reset(turnstileWidgetId);
+    } catch {
+      // Ignore reset failures; the next verification will surface any error.
+    }
+  }
+}
+
+async function loadTurnstileScript() {
+  if (window.turnstile) return window.turnstile;
+  if (!turnstileScriptPromise) {
+    turnstileScriptPromise = new Promise((resolve, reject) => {
+      const script = document.createElement('script');
+      script.src = TURNSTILE_SCRIPT_URL;
+      script.async = true;
+      script.defer = true;
+      script.dataset.turnstile = '1';
+      script.onload = () => {
+        if (window.turnstile) resolve(window.turnstile);
+        else reject(new Error('Turnstile API unavailable'));
+      };
+      script.onerror = () => reject(new Error('Turnstile script failed to load'));
+      document.head.appendChild(script);
+    });
+  }
+  try {
+    return await turnstileScriptPromise;
+  } catch (error) {
+    turnstileScriptPromise = null;
+    throw error;
+  }
+}
+
+async function mountTurnstile(containerId) {
+  if (!turnstileEnabled()) return;
+  const container = document.getElementById(containerId);
+  if (!container) return;
+  turnstileMountFailed = false;
+  try {
+    const api = await loadTurnstileScript();
+    if (!container.isConnected) return;
+    resetTurnstile();
+    container.innerHTML = '';
+    turnstileWidgetId = api.render(container, {
+      sitekey: state.auth.turnstile.siteKey,
+      theme: state.theme === 'light' ? 'light' : 'dark',
+    });
+  } catch {
+    if (!container.isConnected) return;
+    turnstileMountFailed = true;
+    container.innerHTML = `<div class="form-error">${ic('alert')}<span>${escapeHtml(t('captcha.loadFailed'))}</span></div>`;
+  }
+}
+
+function getTurnstileToken(containerId) {
+  if (!turnstileEnabled()) return '';
+  const container = document.getElementById(containerId);
+  if (!container || turnstileMountFailed) return '';
+  if (window.turnstile && turnstileWidgetId !== null) {
+    try {
+      return window.turnstile.getResponse(turnstileWidgetId) || '';
+    } catch {
+      return '';
+    }
+  }
+  return '';
+}
+
+function authErrorMessage(error) {
+  const key = {
+    CAPTCHA_REQUIRED: 'captcha.required',
+    CAPTCHA_FAILED: 'captcha.failed',
+    CAPTCHA_UNAVAILABLE: 'captcha.unavailable',
+    INVALID_PASSWORD: 'login.errInvalid',
+    RATE_LIMITED: 'login.errRateLimited',
+    SETUP_REQUIRED: 'login.errSetupRequired',
+    PASSWORD_TOO_SHORT: 'setup.errShort',
+    PASSWORD_TOO_LONG: 'setup.errLong',
+    ALREADY_CONFIGURED: 'setup.errAlready',
+  }[error?.code];
+  if (key) return t(key);
+  if (error?.status === 401) return t('login.errInvalid');
+  if (error?.status === 429) return t('login.errRateLimited');
+  return error?.message || t('api.failed', { status: error?.status || 0 });
+}
+
 function showSetup() {
+  resetTurnstile();
   showScreen('auth');
   els.authContent.innerHTML = `
     <h1 class="auth-title">${t('setup.title')}</h1>
@@ -316,6 +432,7 @@ function showSetup() {
         <label for="setup-password-2">${t('setup.repeatLabel')}</label>
         <input id="setup-password-2" class="input" type="password" autocomplete="new-password" placeholder="${t('setup.repeatPlaceholder')}" />
       </div>
+      ${turnstileMarkup('setup-turnstile')}
       <div id="auth-error" class="form-error hidden"></div>
       <button class="primary-btn btn-block" type="submit" id="setup-submit">${ic('key')} ${t('setup.submit')}</button>
     </form>
@@ -334,6 +451,7 @@ function showSetup() {
   const form = $('#setup-form');
   const first = $('#setup-password');
   first?.focus();
+  mountTurnstile('setup-turnstile');
   form?.addEventListener('submit', async (event) => {
     event.preventDefault();
     clearAuthError();
@@ -347,14 +465,23 @@ function showSetup() {
       showAuthError(t('setup.errMismatch'));
       return;
     }
+    const turnstileToken = getTurnstileToken('setup-turnstile');
+    if (turnstileEnabled() && !turnstileToken) {
+      showAuthError(t(turnstileMountFailed ? 'captcha.loadFailed' : 'captcha.required'));
+      return;
+    }
     const button = $('#setup-submit');
     button.disabled = true;
     button.innerHTML = `<span class="spinner"></span> ${t('setup.submitting')}`;
     try {
-      await api('/api/auth/setup', { method: 'POST', body: { password } });
+      await api('/api/auth/setup', {
+        method: 'POST',
+        body: { password, ...(turnstileToken ? { turnstileToken } : {}) },
+      });
       await bootDrive();
     } catch (error) {
-      showAuthError(error.message);
+      showAuthError(authErrorMessage(error));
+      resetTurnstileChallenge();
       button.disabled = false;
       button.innerHTML = `${ic('key')} ${t('setup.submit')}`;
     }
@@ -362,6 +489,7 @@ function showSetup() {
 }
 
 function showLogin() {
+  resetTurnstile();
   showScreen('auth');
   state.sessionExpired = false;
   els.authContent.innerHTML = `
@@ -374,11 +502,13 @@ function showLogin() {
         <label for="login-password">${t('login.passwordLabel')}</label>
         <input id="login-password" class="input" type="password" autocomplete="current-password" placeholder="${t('login.passwordPlaceholder')}" />
       </div>
+      ${turnstileMarkup('login-turnstile')}
       <div id="auth-error" class="form-error hidden"></div>
       <button class="primary-btn btn-block" type="submit" id="login-submit">${ic('key')} ${t('login.submit')}</button>
     </form>
   `;
   $('#login-password')?.focus();
+  mountTurnstile('login-turnstile');
   $('#login-form')?.addEventListener('submit', async (event) => {
     event.preventDefault();
     clearAuthError();
@@ -387,14 +517,23 @@ function showLogin() {
       showAuthError(t('login.errEmpty'));
       return;
     }
+    const turnstileToken = getTurnstileToken('login-turnstile');
+    if (turnstileEnabled() && !turnstileToken) {
+      showAuthError(t(turnstileMountFailed ? 'captcha.loadFailed' : 'captcha.required'));
+      return;
+    }
     const button = $('#login-submit');
     button.disabled = true;
     button.innerHTML = `<span class="spinner"></span> ${t('login.checking')}`;
     try {
-      await api('/api/auth/login', { method: 'POST', body: { password } });
+      await api('/api/auth/login', {
+        method: 'POST',
+        body: { password, ...(turnstileToken ? { turnstileToken } : {}) },
+      });
       await bootDrive();
     } catch (error) {
-      showAuthError(error.message);
+      showAuthError(authErrorMessage(error));
+      resetTurnstileChallenge();
       button.disabled = false;
       button.innerHTML = `${ic('key')} ${t('login.submit')}`;
     }
@@ -402,6 +541,7 @@ function showLogin() {
 }
 
 function showTelegramConnecting() {
+  resetTurnstile();
   showScreen('auth');
   els.authContent.innerHTML = `
     <h1 class="auth-title">${t('connect.connectingTitle')}</h1>
@@ -435,6 +575,7 @@ async function pollTelegramInitialization() {
 }
 
 function showTelegramConnect(telegram) {
+  resetTurnstile();
   showScreen('auth');
   const stage = telegram?.stage || 'credentials';
   const errorText = telegram?.error;

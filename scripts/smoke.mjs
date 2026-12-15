@@ -4,6 +4,7 @@
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
 import fs from 'node:fs';
+import http from 'node:http';
 import net from 'node:net';
 import os from 'node:os';
 import path from 'node:path';
@@ -54,7 +55,7 @@ async function waitForHealth(baseUrl, child, timeoutMs = 12_000) {
   throw new Error(`Server did not become ready: ${lastError?.message || 'timeout'}`);
 }
 
-function startServer({ port, dataDir }) {
+function startServer({ port, dataDir, extraEnv = {} }) {
   const child = spawn(process.execPath, [serverEntry], {
     cwd: webRoot,
     env: {
@@ -65,6 +66,12 @@ function startServer({ port, dataDir }) {
       DATA_DIR: dataDir,
       LOG_LEVEL: 'silent',
       COOKIE_SECURE: 'false',
+      // Isolate E2E checks from any local .env Turnstile keys; the dedicated
+      // captcha check below supplies its own controlled fixture config.
+      TURNSTILE_SITE_KEY: '',
+      TURNSTILE_SECRET_KEY: '',
+      TURNSTILE_VERIFY_URL: '',
+      ...extraEnv,
     },
     stdio: ['ignore', 'pipe', 'pipe'],
   });
@@ -451,8 +458,11 @@ let firstServer = null;
 let secondServer = null;
 let thirdServer = null;
 let fourthServer = null;
+let fifthServer = null;
+let turnstileMock = null;
 let tempDir = null;
 let restoreDir = null;
+let turnstileDir = null;
 let backupBuffer = null;
 let backupShareUrl = null;
 
@@ -555,6 +565,125 @@ try {
   assert.equal(restoredMeta.name, 'Invoice-2026-06.pdf');
   pass('restored backup preserves admin login, index, share links, and secret key');
 
+  // Cloudflare Turnstile is exercised through a controlled local siteverify
+  // fixture: the external Cloudflare boundary is not called in E2E checks.
+  const verifyRequests = [];
+  turnstileMock = http.createServer((req, res) => {
+    let body = '';
+    req.on('data', (chunk) => {
+      body += chunk;
+    });
+    req.on('end', () => {
+      const params = new URLSearchParams(body);
+      const entry = {
+        secret: params.get('secret'),
+        response: params.get('response'),
+        remoteip: params.get('remoteip'),
+        contentType: String(req.headers['content-type'] || ''),
+      };
+      verifyRequests.push(entry);
+      res.setHeader('Content-Type', 'application/json');
+      if (entry.response === 'server-error-token') {
+        res.statusCode = 500;
+        res.end(JSON.stringify({ success: false }));
+        return;
+      }
+      if (entry.secret !== 'turnstile-test-secret') {
+        res.end(JSON.stringify({ success: false, 'error-codes': ['invalid-input-secret'] }));
+        return;
+      }
+      const success = entry.response === 'valid-token';
+      res.end(
+        JSON.stringify(
+          success
+            ? { success: true }
+            : { success: false, 'error-codes': ['invalid-input-response'] },
+        ),
+      );
+    });
+  });
+  await new Promise((resolve) => turnstileMock.listen(0, '127.0.0.1', resolve));
+  const verifyUrl = `http://127.0.0.1:${turnstileMock.address().port}/siteverify`;
+  turnstileDir = fs.mkdtempSync(path.join(os.tmpdir(), 'telegram-drive-web-turnstile-'));
+  const port5 = await freePort();
+  fifthServer = startServer({
+    port: port5,
+    dataDir: turnstileDir,
+    extraEnv: {
+      TURNSTILE_SITE_KEY: 'turnstile-test-site',
+      TURNSTILE_SECRET_KEY: 'turnstile-test-secret',
+      TURNSTILE_VERIFY_URL: verifyUrl,
+    },
+  });
+  const base5 = `http://127.0.0.1:${port5}`;
+  await waitForHealth(base5, fifthServer.child);
+  const captchaSession = new Session(base5);
+  const captchaStatus = await captchaSession.expectJson('/api/auth/status', 200);
+  assert.deepEqual(captchaStatus.turnstile, {
+    enabled: true,
+    siteKey: 'turnstile-test-site',
+  });
+  const cspResponse = await captchaSession.request('/');
+  assert.ok(
+    (cspResponse.headers.get('content-security-policy') || '').includes(
+      'https://challenges.cloudflare.com',
+    ),
+  );
+
+  let captchaResult = await captchaSession.json('/api/auth/setup', {
+    method: 'POST',
+    body: { password: 'captcha-password-123' },
+  });
+  assert.equal(captchaResult.response.status, 400);
+  assert.equal(captchaResult.payload.code, 'CAPTCHA_REQUIRED');
+
+  captchaResult = await captchaSession.json('/api/auth/setup', {
+    method: 'POST',
+    body: { password: 'captcha-password-123', turnstileToken: 'bad-token' },
+  });
+  assert.equal(captchaResult.response.status, 400);
+  assert.equal(captchaResult.payload.code, 'CAPTCHA_FAILED');
+
+  captchaResult = await captchaSession.json('/api/auth/setup', {
+    method: 'POST',
+    body: { password: 'captcha-password-123', turnstileToken: 'server-error-token' },
+  });
+  assert.equal(captchaResult.response.status, 502);
+  assert.equal(captchaResult.payload.code, 'CAPTCHA_UNAVAILABLE');
+
+  const afterFailedSetup = await captchaSession.expectJson('/api/auth/status', 200);
+  assert.equal(afterFailedSetup.requiresSetup, true);
+
+  await captchaSession.expectJson('/api/auth/setup', 200, {
+    method: 'POST',
+    body: { password: 'captcha-password-123', turnstileToken: 'valid-token' },
+  });
+  await captchaSession.expectJson('/api/auth/logout', 200, { method: 'POST' });
+
+  captchaResult = await captchaSession.json('/api/auth/login', {
+    method: 'POST',
+    body: { password: 'captcha-password-123' },
+  });
+  assert.equal(captchaResult.response.status, 400);
+  assert.equal(captchaResult.payload.code, 'CAPTCHA_REQUIRED');
+
+  await captchaSession.expectJson('/api/auth/login', 401, {
+    method: 'POST',
+    body: { password: 'wrong-password', turnstileToken: 'valid-token' },
+  });
+  await captchaSession.expectJson('/api/auth/login', 200, {
+    method: 'POST',
+    body: { password: 'captcha-password-123', turnstileToken: 'valid-token' },
+  });
+  assert.ok(verifyRequests.length >= 5);
+  assert.ok(verifyRequests.every((entry) => entry.secret === 'turnstile-test-secret'));
+  assert.ok(
+    verifyRequests.every((entry) => entry.contentType.includes('application/x-www-form-urlencoded')),
+  );
+  assert.ok(verifyRequests.some((entry) => entry.response === 'valid-token'));
+  assert.ok(verifyRequests.some((entry) => entry.remoteip));
+  pass('Cloudflare Turnstile gates admin setup and login through a controlled siteverify fixture');
+
   console.log(`\nTelegram Drive Web smoke: ${checks} checks passed`);
 } catch (error) {
   console.error('\nSmoke check failed:', error?.stack || error);
@@ -562,12 +691,22 @@ try {
   if (secondServer) console.error('Second server output:\n', secondServer.output());
   if (thirdServer) console.error('Third server output:\n', thirdServer.output());
   if (fourthServer) console.error('Fourth server output:\n', fourthServer.output());
+  if (fifthServer) console.error('Fifth server output:\n', fifthServer.output());
   process.exitCode = 1;
 } finally {
   if (firstServer) await firstServer.stop();
   if (secondServer) await secondServer.stop();
   if (thirdServer) await thirdServer.stop();
   if (fourthServer) await fourthServer.stop();
+  if (fifthServer) await fifthServer.stop();
+  if (turnstileMock) {
+    await new Promise((resolve) => {
+      turnstileMock.close(resolve);
+      turnstileMock.closeAllConnections?.();
+    });
+    turnstileMock = null;
+  }
   if (tempDir) fs.rmSync(tempDir, { recursive: true, force: true });
   if (restoreDir) fs.rmSync(restoreDir, { recursive: true, force: true });
+  if (turnstileDir) fs.rmSync(turnstileDir, { recursive: true, force: true });
 }

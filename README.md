@@ -229,6 +229,17 @@ Stop the service while copying the files, or use SQLite backup. The actual files
 Telegram; the index can be rebuilt with **Sync all folders** if the database is lost. Keep separate
 backups of important files in Telegram.
 
+## Cloudflare Turnstile captcha (optional)
+
+To protect the admin setup and login panel from automated attempts, create a Turnstile widget in the Cloudflare dashboard for your panel domain, then set both keys in `.env`:
+
+```env
+TURNSTILE_SITE_KEY=your-site-key
+TURNSTILE_SECRET_KEY=your-secret-key
+```
+
+Restart the service. The setup and login screens will show Cloudflare's challenge and the server verifies the token before checking the password. Leave both variables empty to disable the captcha; if only one is set, the server refuses to start. Behind a reverse proxy, keep `TRUST_PROXY=true` so the client IP is forwarded correctly. For automated tests only, `TURNSTILE_VERIFY_URL` can override the verification endpoint.
+
 ## Security
 
 - When using share links behind a reverse proxy/domain, set `PUBLIC_URL` (for example

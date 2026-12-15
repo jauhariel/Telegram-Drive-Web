@@ -243,6 +243,17 @@ reales permanecen a salvo en Telegram; el índice se puede reconstruir con **Sin
 carpetas** si se pierde la base de datos. Mantén copias de seguridad separadas de los archivos
 importantes en Telegram.
 
+## Captcha de Cloudflare Turnstile (opcional)
+
+Para proteger el panel de configuración e inicio de sesión de administrador frente a intentos automatizados, crea un widget de Turnstile en el panel de Cloudflare para el dominio del panel y establece ambas claves en `.env`:
+
+```env
+TURNSTILE_SITE_KEY=tu-clave-del-sitio
+TURNSTILE_SECRET_KEY=tu-clave-secreta
+```
+
+Reinicia el servicio. Las pantallas de configuración e inicio de sesión mostrarán el desafío de Cloudflare y el servidor verificará el token antes de comprobar la contraseña. Deja ambas variables vacías para desactivar el captcha; si solo se establece una, el servidor se negará a iniciar. Detrás de un proxy inverso, mantén `TRUST_PROXY=true` para que la IP del cliente se reenvíe correctamente. Solo para pruebas automáticas, `TURNSTILE_VERIFY_URL` puede sobrescribir el endpoint de verificación.
+
 ## Seguridad
 
 - Al usar enlaces para compartir detrás de un proxy inverso/dominio, configura `PUBLIC_URL` (por

@@ -1651,6 +1651,17 @@ svg {
   margin: 18px 0;
 }
 
+.turnstile-box {
+  min-height: 65px;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+}
+
+.turnstile-box:empty {
+  display: none;
+}
+
 .auth-divider {
   display: flex;
   align-items: center;
