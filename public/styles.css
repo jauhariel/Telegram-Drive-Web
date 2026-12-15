@@ -584,6 +584,7 @@ svg {
   display: grid;
   grid-template-columns: var(--sidebar-w) minmax(0, 1fr);
   height: 100vh;
+  height: 100dvh;
   overflow: hidden;
 }
 
@@ -592,6 +593,7 @@ svg {
   flex-direction: column;
   min-height: 0;
   height: 100vh;
+  height: 100dvh;
   padding: 18px 14px 14px;
   background: var(--sidebar);
   border-right: 1px solid var(--border);
@@ -760,6 +762,7 @@ svg {
   display: flex;
   flex-direction: column;
   gap: 3px;
+  flex: 0 0 auto;
 }
 
 .sidebar-stats strong {
@@ -773,6 +776,7 @@ svg {
   display: flex;
   flex-direction: column;
   gap: 8px;
+  flex: 0 0 auto;
 }
 
 .account-box {
@@ -834,6 +838,7 @@ svg {
   position: relative;
   min-width: 0;
   height: 100vh;
+  height: 100dvh;
   display: flex;
   flex-direction: column;
   overflow: hidden;
@@ -2948,11 +2953,16 @@ html[data-theme="light"] .preview-modal .modal-body {
     position: fixed;
     top: 0;
     left: 0;
-    bottom: 0;
+    bottom: auto;
     width: min(310px, 86vw);
+    height: 100vh;
+    height: 100dvh;
+    max-height: 100dvh;
+    padding-bottom: calc(14px + env(safe-area-inset-bottom, 0px));
     transform: translateX(-105%);
     transition: transform 0.22s ease;
     box-shadow: var(--shadow);
+    overflow: hidden;
   }
 
   .sidebar.open {
@@ -2964,8 +2974,24 @@ html[data-theme="light"] .preview-modal .modal-body {
     display: inline-grid;
   }
 
+  .folder-nav {
+    overscroll-behavior: contain;
+    -webkit-overflow-scrolling: touch;
+  }
+
+  .sidebar-actions {
+    gap: 5px;
+    flex-wrap: nowrap;
+  }
+
+  .sidebar-actions .icon-btn {
+    width: 34px;
+    height: 34px;
+  }
+
   .workspace {
     height: 100vh;
+    height: 100dvh;
   }
 
   .topbar {
