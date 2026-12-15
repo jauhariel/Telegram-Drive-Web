@@ -106,6 +106,20 @@ function withTimeout(promise, ms, message, code = 'TELEGRAM_TIMEOUT') {
   ]).finally(() => clearTimeout(timer));
 }
 
+const SESSION_INVALID_CODES = new Set([
+  'AUTH_KEY_UNREGISTERED',
+  'AUTH_KEY_INVALID',
+  'AUTH_KEY_DUPLICATED',
+  'SESSION_REVOKED',
+  'SESSION_EXPIRED',
+]);
+
+function telegramErrorCode(error) {
+  const raw = String(error?.errorMessage || error?.message || error || '');
+  const match = /^[A-Z][A-Z0-9_]+/.exec(raw);
+  return match ? match[0] : '';
+}
+
 function connectionErrorMessage(error, modeLabel) {
   const detail = String(error?.message || error || 'unknown error')
     .replace(/\s+/g, ' ')
@@ -223,6 +237,10 @@ export class TelegramProvider {
       retryDelay: 1000,
       autoReconnect: true,
       floodSleepThreshold: 60,
+      // File transfers open separate media connections. Bind them with
+      // temporary auth keys so they never reuse the main session auth key,
+      // which makes Telegram invalidate the session (AUTH_KEY_DUPLICATED).
+      pfs: true,
       baseLogger: logger,
     });
     try {
@@ -377,7 +395,27 @@ export class TelegramProvider {
   }
 
   operation(promise, message = 'Permintaan ke Telegram timeout.') {
-    return withTimeout(promise, this.operationTimeoutMs, message);
+    return withTimeout(promise, this.operationTimeoutMs, message).catch((error) => {
+      this.noteSessionError(error);
+      throw error;
+    });
+  }
+
+  noteSessionError(error) {
+    const code = telegramErrorCode(error);
+    if (!SESSION_INVALID_CODES.has(code)) return false;
+    this.authorized = false;
+    this.me = null;
+    this.sessionString = null;
+    this.lastError =
+      code === 'AUTH_KEY_DUPLICATED'
+        ? 'Telegram mengakhiri sesi ini karena terdeteksi dipakai dari beberapa koneksi sekaligus. Hubungkan ulang akun Telegram.'
+        : 'The Telegram session is no longer valid. Connect again.';
+    this.store.deleteSetting(SESSION_KEY);
+    const client = this.client;
+    this.client = null;
+    if (client) this.destroyClient(client).catch(() => {});
+    return true;
   }
 
   clearPending() {
@@ -779,6 +817,7 @@ export class TelegramProvider {
             'Sinkronisasi berhenti karena Telegram tidak merespons.',
           );
         } catch (error) {
+          this.noteSessionError(error);
           if (error instanceof HttpError) {
             throw new HttpError(
               503,
@@ -821,17 +860,21 @@ export class TelegramProvider {
     }
     const length = end == null ? undefined : Math.max(0, Number(end) - Number(start) + 1);
     let sent = 0;
+    const controller = new AbortController();
+    const abortFromCaller = () => controller.abort();
+    if (signal?.aborted) controller.abort();
+    else signal?.addEventListener('abort', abortFromCaller, { once: true });
     const iterator = client
       .iterDownload(message.media, {
         offset: Number(start) || 0,
         limit: length,
         requestSize: 512 * 1024,
-        signal,
+        signal: controller.signal,
       })
       [Symbol.asyncIterator]();
     try {
       while (true) {
-        if (signal?.aborted) return;
+        if (controller.signal.aborted) return;
         let step;
         try {
           step = await withTimeout(
@@ -840,12 +883,13 @@ export class TelegramProvider {
             'Download berhenti karena Telegram tidak mengirim data.',
           );
         } catch (error) {
-          if (error instanceof HttpError) throw error;
+          if (signal?.aborted) return;
+          this.noteSessionError(error);
           throw error;
         }
         if (step.done) break;
+        if (controller.signal.aborted) return;
         let output = step.value;
-        if (signal?.aborted) return;
         if (length != null) {
           const remaining = length - sent;
           if (remaining <= 0) break;
@@ -856,6 +900,11 @@ export class TelegramProvider {
         if (length != null && sent >= length) break;
       }
     } finally {
+      // Abort the underlying downloader before closing the iterator so a
+      // timed-out or cancelled request releases Telegram's download slot
+      // immediately instead of waiting for the next chunk.
+      controller.abort();
+      signal?.removeEventListener('abort', abortFromCaller);
       try {
         await iterator.return?.();
       } catch {
@@ -870,20 +919,26 @@ export class TelegramProvider {
     const displayName = safeDisplayName(name, 'file');
     const actualSize = Number(size);
     const customFile = new CustomFile(displayName, actualSize, path);
-    const sent = await client.sendFile(peer, {
-      file: customFile,
-      caption: '',
-      forceDocument: true,
-      fileSize: actualSize,
-      workers: 2,
-      progressCallback: (ratio) => {
-        try {
-          onProgress?.(Number(ratio) || 0);
-        } catch {
-          // Progress reporting must never break an upload.
-        }
-      },
-    });
+    let sent;
+    try {
+      sent = await client.sendFile(peer, {
+        file: customFile,
+        caption: '',
+        forceDocument: true,
+        fileSize: actualSize,
+        workers: 2,
+        progressCallback: (ratio) => {
+          try {
+            onProgress?.(Number(ratio) || 0);
+          } catch {
+            // Progress reporting must never break an upload.
+          }
+        },
+      });
+    } catch (error) {
+      this.noteSessionError(error);
+      throw error;
+    }
     const file = this.messageToFile(sent, String(folder.id));
     if (file) return file;
     const dateSeconds = Number(sent?.date || Math.floor(Date.now() / 1000));

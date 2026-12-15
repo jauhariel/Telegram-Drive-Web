@@ -901,7 +901,15 @@ export function createApp({
     try {
       first = await iterator.next();
     } catch (error) {
+      if (controller.signal.aborted) {
+        res.destroy();
+        return;
+      }
       if (!res.headersSent) throw error;
+      res.destroy();
+      return;
+    }
+    if (controller.signal.aborted) {
       res.destroy();
       return;
     }

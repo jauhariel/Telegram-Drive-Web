@@ -34,7 +34,19 @@ export function normalizeTelegramError(error) {
   if (code === 'PHONE_NUMBER_BANNED' || code === 'USER_DEACTIVATED_BAN') {
     return new HttpError(403, 'ACCOUNT_UNAVAILABLE', 'Telegram refused this account for the login flow.');
   }
-  if (code === 'AUTH_KEY_UNREGISTERED' || code === 'SESSION_REVOKED' || code === 'AUTH_KEY_INVALID') {
+  if (code === 'AUTH_KEY_DUPLICATED') {
+    return new HttpError(
+      401,
+      'SESSION_INVALID',
+      'Telegram mengakhiri sesi ini karena terdeteksi dipakai dari beberapa koneksi sekaligus. Hubungkan ulang akun Telegram.',
+    );
+  }
+  if (
+    code === 'AUTH_KEY_UNREGISTERED' ||
+    code === 'SESSION_REVOKED' ||
+    code === 'SESSION_EXPIRED' ||
+    code === 'AUTH_KEY_INVALID'
+  ) {
     return new HttpError(401, 'SESSION_INVALID', 'The Telegram session is no longer valid. Connect again.');
   }
   if (code.startsWith('FLOOD_WAIT_')) {
