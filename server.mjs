@@ -26,7 +26,7 @@ try {
 const secretKey = loadSecretKey(config.dataDir);
 const store = new Store(path.join(config.dataDir, 'drive.db'));
 const provider = config.demoMode
-  ? new DemoProvider()
+  ? new DemoProvider({ maxActiveDownloads: config.demoDownloadSlots })
   : new TelegramProvider({ store, secretKey, config });
 const indexer = new Indexer({ store, provider, config });
 const app = createApp({

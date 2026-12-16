@@ -71,6 +71,9 @@ function startServer({ port, dataDir, extraEnv = {} }) {
       TURNSTILE_SITE_KEY: '',
       TURNSTILE_SECRET_KEY: '',
       TURNSTILE_VERIFY_URL: '',
+      // Model Telegram's small concurrent file-download queue so a leaked
+      // stream is visible as failed follow-up range requests.
+      DEMO_DOWNLOAD_SLOTS: '2',
       ...extraEnv,
     },
     stdio: ['ignore', 'pipe', 'pipe'],
@@ -269,6 +272,19 @@ async function runJourney(baseUrl) {
   assert.equal(response.headers.get('content-range'), `bytes 0-7/${pdf.length}`);
   assert.equal(Buffer.from(await response.arrayBuffer()).toString('ascii'), '%PDF-1.4');
   pass('raw preview supports byte ranges');
+
+  for (let attempt = 0; attempt < 4; attempt += 1) {
+    response = await session.request('/api/files/1001/102/raw', {
+      headers: { Range: 'bytes=0-7' },
+    });
+    assert.equal(
+      response.status,
+      206,
+      `repeated range preview ${attempt + 1} failed with ${response.status}`,
+    );
+    assert.equal(Buffer.from(await response.arrayBuffer()).toString('ascii'), '%PDF-1.4');
+  }
+  pass('completed range previews release their download slot for repeated opens');
 
   response = await session.request('/api/files/1002/201/raw');
   assert.equal(response.status, 200);

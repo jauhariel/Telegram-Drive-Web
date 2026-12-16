@@ -58,6 +58,7 @@ export const config = {
   telegramIdleTimeoutSeconds: parsePositiveInt(process.env.TELEGRAM_IDLE_TIMEOUT_SECONDS, 90),
   telegramUseIpv6: parseBool(process.env.TELEGRAM_USE_IPV6, false),
   telegramArchiveNewFolders: parseBool(process.env.TELEGRAM_ARCHIVE_NEW_FOLDERS, true),
+  demoDownloadSlots: parsePositiveInt(process.env.DEMO_DOWNLOAD_SLOTS, 0),
   turnstileSiteKey: (process.env.TURNSTILE_SITE_KEY || '').trim(),
   turnstileSecretKey: (process.env.TURNSTILE_SECRET_KEY || '').trim(),
   turnstileVerifyUrl: (

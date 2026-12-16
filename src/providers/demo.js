@@ -130,9 +130,11 @@ function dateSeconds(isoDate) {
  * without connecting to Telegram. It is opt-in via WEB_DEMO=1.
  */
 export class DemoProvider {
-  constructor() {
+  constructor({ maxActiveDownloads = 0 } = {}) {
     this.name = 'demo';
     this.demo = true;
+    this.maxActiveDownloads = Math.max(0, Number(maxActiveDownloads) || 0);
+    this.activeDownloads = 0;
     this.demoFolders = [
       {
         channelId: '1001',
@@ -423,13 +425,25 @@ export class DemoProvider {
     const folderId = String(folder.id);
     const record = this._record(folderId, messageId);
     if (!record) throw new HttpError(404, 'FILE_NOT_FOUND', 'File not found in the directory index.');
-    const content = record.content;
-    const stop = end == null ? content.length - 1 : Math.min(end, content.length - 1);
-    const slice = content.subarray(Math.max(0, start), stop + 1);
-    const chunkSize = 64 * 1024;
-    for (let offset = 0; offset < slice.length; offset += chunkSize) {
-      if (signal?.aborted) return;
-      yield slice.subarray(offset, Math.min(offset + chunkSize, slice.length));
+    if (this.maxActiveDownloads > 0 && this.activeDownloads >= this.maxActiveDownloads) {
+      throw new HttpError(
+        503,
+        'DEMO_DOWNLOAD_SLOTS_EXHAUSTED',
+        'Demo fixture download slot limit reached.',
+      );
+    }
+    this.activeDownloads += 1;
+    try {
+      const content = record.content;
+      const stop = end == null ? content.length - 1 : Math.min(end, content.length - 1);
+      const slice = content.subarray(Math.max(0, start), stop + 1);
+      const chunkSize = 64 * 1024;
+      for (let offset = 0; offset < slice.length; offset += chunkSize) {
+        if (signal?.aborted) return;
+        yield slice.subarray(offset, Math.min(offset + chunkSize, slice.length));
+      }
+    } finally {
+      this.activeDownloads -= 1;
     }
   }
 

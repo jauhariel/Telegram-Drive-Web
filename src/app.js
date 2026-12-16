@@ -880,66 +880,97 @@ export function createApp({
     }
 
     const controller = new AbortController();
-    let closed = false;
     const abort = () => {
-      if (!closed) {
-        closed = true;
-        controller.abort();
-      }
+      if (!controller.signal.aborted) controller.abort();
     };
-    req.on('close', () => {
+    const onResponseClose = () => {
       if (!res.writableEnded) abort();
-    });
-    res.on('close', () => {
-      if (!res.writableEnded) abort();
-    });
+    };
+    res.on('close', onResponseClose);
+    req.on('aborted', abort);
+
+    const waitForDrain = () =>
+      new Promise((resolve) => {
+        if (controller.signal.aborted || res.destroyed) {
+          resolve();
+          return;
+        }
+        const done = () => {
+          res.off('drain', done);
+          res.off('close', done);
+          controller.signal.removeEventListener('abort', done);
+          resolve();
+        };
+        res.once('drain', done);
+        res.once('close', done);
+        controller.signal.addEventListener('abort', done, { once: true });
+      });
+
+    const writeChunk = async (chunk) => {
+      if (!res.write(chunk)) await waitForDrain();
+    };
 
     const iterator = provider
       .downloadStream(folder, messageId, { start, end, signal: controller.signal })
       [Symbol.asyncIterator]();
-    let first;
     try {
-      first = await iterator.next();
-    } catch (error) {
+      let first;
+      try {
+        first = await iterator.next();
+      } catch (error) {
+        if (controller.signal.aborted) {
+          res.destroy();
+          return;
+        }
+        if (!res.headersSent) throw error;
+        res.destroy();
+        return;
+      }
       if (controller.signal.aborted) {
         res.destroy();
         return;
       }
-      if (!res.headersSent) throw error;
-      res.destroy();
-      return;
-    }
-    if (controller.signal.aborted) {
-      res.destroy();
-      return;
-    }
-    if (first.done) {
+      if (first.done) {
+        applyHeaders();
+        res.end();
+        return;
+      }
       applyHeaders();
-      res.end();
-      return;
-    }
-    applyHeaders();
-    let remaining = contentLength;
-    try {
+      let remaining = contentLength;
       let chunk = first.value;
-      if (chunk.length > remaining) chunk = chunk.subarray(0, remaining);
-      remaining -= chunk.length;
-      if (!res.write(chunk)) {
-        await new Promise((resolve) => res.once('drain', resolve));
-      }
-      while (remaining > 0 && !controller.signal.aborted) {
-        const next = await iterator.next();
-        if (next.done) break;
-        let part = next.value;
-        if (part.length > remaining) part = part.subarray(0, remaining);
-        remaining -= part.length;
-        if (!res.write(part)) {
-          await new Promise((resolve) => res.once('drain', resolve));
+      try {
+        while (remaining > 0 && !controller.signal.aborted && !res.destroyed) {
+          let part = chunk;
+          if (part.length > remaining) part = part.subarray(0, remaining);
+          if (part.length > 0) {
+            remaining -= part.length;
+            await writeChunk(part);
+          }
+          if (remaining <= 0) break;
+          const next = await iterator.next();
+          if (next.done) break;
+          chunk = next.value;
         }
+        if (controller.signal.aborted || res.destroyed) {
+          if (!res.destroyed) res.destroy();
+          return;
+        }
+        if (!res.writableEnded) res.end();
+      } catch {
+        if (!res.writableEnded) res.destroy();
       }
-      if (!res.writableEnded) res.end();
-    } catch {
-      if (!res.writableEnded) res.destroy();
+    } finally {
+      res.off('close', onResponseClose);
+      req.off('aborted', abort);
+      // Always close the async generator. Leaving it suspended at `yield`
+      // keeps the Telegram download slot acquired in teleproto forever, so
+      // subsequent downloads queue until they time out.
+      abort();
+      try {
+        await iterator.return?.();
+      } catch {
+        // Closing the download iterator is best effort.
+      }
     }
   };
 
