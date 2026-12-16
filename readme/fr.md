@@ -12,6 +12,20 @@ Les fichiers réels restent dans votre compte Telegram (Saved Messages et les ca
 dossiers). Cette application web **n'est pas** un stockage cloud/relais séparé et ne nécessite pas
 que l'application de bureau Tauri reste ouverte.
 
+## Captures d’écran
+
+| Vue d’ensemble de tous les dossiers | Vue grille du dossier |
+| --- | --- |
+| ![Vue d’ensemble de tous les dossiers](screenshots/overview.png) | ![Vue grille du dossier](screenshots/folder-grid.png) |
+
+| Aperçu de fichier | Page de partage publique |
+| --- | --- |
+| ![Aperçu de fichier](screenshots/preview.png) | ![Page de partage publique](screenshots/share-page.png) |
+
+| Mise en page mobile | Configuration initiale |
+| --- | --- |
+| ![Mise en page mobile](screenshots/mobile.png) | ![Configuration initiale](screenshots/setup.png) |
+
 ## Fonctionnalités
 
 - Connexion au panneau d'administration avec un mot de passe administrateur (scrypt) et un cookie de

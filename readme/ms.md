@@ -12,6 +12,20 @@ Fail sebenar kekal dalam akaun Telegram anda (Saved Messages dan saluran yang di
 sebagai folder). Aplikasi web ini **bukan** penyimpanan relay/awan berasingan dan tidak
 memerlukan aplikasi desktop Tauri dibiarkan terbuka.
 
+## Tangkapan layar
+
+| Gambaran keseluruhan semua folder | Paparan grid folder |
+| --- | --- |
+| ![Gambaran keseluruhan semua folder](screenshots/overview.png) | ![Paparan grid folder](screenshots/folder-grid.png) |
+
+| Pratonton fail | Halaman kongsi awam |
+| --- | --- |
+| ![Pratonton fail](screenshots/preview.png) | ![Halaman kongsi awam](screenshots/share-page.png) |
+
+| Susun atur mudah alih | Persediaan kali pertama |
+| --- | --- |
+| ![Susun atur mudah alih](screenshots/mobile.png) | ![Persediaan kali pertama](screenshots/setup.png) |
+
 ## Ciri-ciri
 
 - Log masuk panel admin dengan kata laluan admin (scrypt) dan cookie sesi HttpOnly serta

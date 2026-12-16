@@ -12,6 +12,20 @@ Los archivos reales permanecen en tu cuenta de Telegram (Saved Messages y los ca
 carpetas). Esta aplicación web **no** es un relay/almacenamiento en la nube separado y no requiere
 que la aplicación de escritorio Tauri permanezca abierta.
 
+## Capturas de pantalla
+
+| Vista general de todas las carpetas | Vista de cuadrícula de carpeta |
+| --- | --- |
+| ![Vista general de todas las carpetas](screenshots/overview.png) | ![Vista de cuadrícula de carpeta](screenshots/folder-grid.png) |
+
+| Vista previa de archivo | Página de enlace público |
+| --- | --- |
+| ![Vista previa de archivo](screenshots/preview.png) | ![Página de enlace público](screenshots/share-page.png) |
+
+| Diseño móvil | Configuración inicial |
+| --- | --- |
+| ![Diseño móvil](screenshots/mobile.png) | ![Configuración inicial](screenshots/setup.png) |
+
 ## Características
 
 - Inicio de sesión en el panel de administración con contraseña de administrador (scrypt) y cookie

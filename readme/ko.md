@@ -11,6 +11,20 @@ VPS에서 실행하기 위한 [Telegram Drive](https://github.com/caamer20/Teleg
 웹 앱은 별도의 relay/클라우드 스토리지가 **아니며**, Tauri 데스크톱 앱을 열어 둘 필요도
 없습니다.
 
+## 스크린샷
+
+| 전체 폴더 개요 | 폴더 그리드 보기 |
+| --- | --- |
+| ![전체 폴더 개요](screenshots/overview.png) | ![폴더 그리드 보기](screenshots/folder-grid.png) |
+
+| 파일 미리보기 | 공개 공유 페이지 |
+| --- | --- |
+| ![파일 미리보기](screenshots/preview.png) | ![공개 공유 페이지](screenshots/share-page.png) |
+
+| 모바일 레이아웃 | 첫 실행 설정 |
+| --- | --- |
+| ![모바일 레이아웃](screenshots/mobile.png) | ![첫 실행 설정](screenshots/setup.png) |
+
 ## 기능
 
 - 관리자 비밀번호(scrypt)로 관리자 패널에 로그인하며 HttpOnly 세션 쿠키와 origin/CSRF

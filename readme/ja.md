@@ -12,6 +12,20 @@ VPS 上で実行するための [Telegram Drive](https://github.com/caamer20/Tel
 使用されるチャンネル）に残ります。この Web アプリは別のリレー/クラウドストレージでは
 **ありません**。また、Tauri デスクトップアプリを開いたままにする必要もありません。
 
+## スクリーンショット
+
+| すべてのフォルダー概要 | フォルダーのグリッド表示 |
+| --- | --- |
+| ![すべてのフォルダー概要](screenshots/overview.png) | ![フォルダーのグリッド表示](screenshots/folder-grid.png) |
+
+| ファイルプレビュー | 公開共有ページ |
+| --- | --- |
+| ![ファイルプレビュー](screenshots/preview.png) | ![公開共有ページ](screenshots/share-page.png) |
+
+| モバイルレイアウト | 初回セットアップ |
+| --- | --- |
+| ![モバイルレイアウト](screenshots/mobile.png) | ![初回セットアップ](screenshots/setup.png) |
+
 ## 機能
 
 - 管理者パスワード（scrypt）による管理者パネルへのログイン、HttpOnly セッション

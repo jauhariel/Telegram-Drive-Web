@@ -12,6 +12,20 @@ Die eigentlichen Dateien verbleiben in Ihrem Telegram-Konto (Saved Messages und 
 verwendeten Kanälen). Diese Web-App ist **kein** separater Relay-/Cloudspeicher und erfordert nicht,
 dass die Tauri-Desktop-App geöffnet bleibt.
 
+## Screenshots
+
+| Übersicht aller Ordner | Ordner-Rasteransicht |
+| --- | --- |
+| ![Übersicht aller Ordner](screenshots/overview.png) | ![Ordner-Rasteransicht](screenshots/folder-grid.png) |
+
+| Dateivorschau | Öffentliche Freigabeseite |
+| --- | --- |
+| ![Dateivorschau](screenshots/preview.png) | ![Öffentliche Freigabeseite](screenshots/share-page.png) |
+
+| Mobile Ansicht | Ersteinrichtung |
+| --- | --- |
+| ![Mobile Ansicht](screenshots/mobile.png) | ![Ersteinrichtung](screenshots/setup.png) |
+
 ## Funktionen
 
 - Anmeldung am Admin-Panel mit einem Admin-Passwort (scrypt) und HttpOnly-Sitzungscookie sowie

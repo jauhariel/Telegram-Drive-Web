@@ -11,6 +11,20 @@ File aslinya tetap tersimpan di akun Telegram kamu (Saved Messages dan channel y
 sebagai folder). Web ini **bukan** relay/penyimpanan cloud terpisah dan tidak membutuhkan
 aplikasi desktop Tauri tetap menyala.
 
+## Tangkapan layar
+
+| Ikhtisar semua folder | Tampilan grid folder |
+| --- | --- |
+| ![Ikhtisar semua folder](screenshots/overview.png) | ![Tampilan grid folder](screenshots/folder-grid.png) |
+
+| Pratinjau file | Halaman share publik |
+| --- | --- |
+| ![Pratinjau file](screenshots/preview.png) | ![Halaman share publik](screenshots/share-page.png) |
+
+| Tampilan mobile | Penyiapan pertama kali |
+| --- | --- |
+| ![Tampilan mobile](screenshots/mobile.png) | ![Penyiapan pertama kali](screenshots/setup.png) |
+
 ## Fitur
 
 - Login panel dengan kata sandi admin (scrypt) dan cookie sesi HttpOnly + proteksi origin/CSRF.

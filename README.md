@@ -12,6 +12,20 @@ The actual files remain in your Telegram account (Saved Messages and the channel
 folders). This web app is **not** a separate relay/cloud storage and does not require the Tauri
 desktop app to stay open.
 
+## Screenshots
+
+| All folders overview | Folder grid view |
+| --- | --- |
+| ![All folders overview](readme/screenshots/overview.png) | ![Folder grid view](readme/screenshots/folder-grid.png) |
+
+| File preview modal | Public share page |
+| --- | --- |
+| ![File preview modal](readme/screenshots/preview.png) | ![Public share page](readme/screenshots/share-page.png) |
+
+| Mobile layout | First-run setup |
+| --- | --- |
+| ![Mobile layout](readme/screenshots/mobile.png) | ![First-run setup](readme/screenshots/setup.png) |
+
 ## Features
 
 - Admin panel login with an admin password (scrypt) and HttpOnly session cookie plus origin/CSRF protection.

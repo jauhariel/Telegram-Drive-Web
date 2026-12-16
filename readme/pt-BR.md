@@ -12,6 +12,20 @@ Os arquivos reais permanecem na sua conta do Telegram (Saved Messages e os canai
 pastas). Este aplicativo web **não** é um relay/armazenamento em nuvem separado e não exige que o
 aplicativo desktop Tauri permaneça aberto.
 
+## Capturas de tela
+
+| Visão geral de todas as pastas | Visualização em grade da pasta |
+| --- | --- |
+| ![Visão geral de todas as pastas](screenshots/overview.png) | ![Visualização em grade da pasta](screenshots/folder-grid.png) |
+
+| Pré-visualização de arquivo | Página de compartilhamento pública |
+| --- | --- |
+| ![Pré-visualização de arquivo](screenshots/preview.png) | ![Página de compartilhamento pública](screenshots/share-page.png) |
+
+| Layout móvel | Configuração inicial |
+| --- | --- |
+| ![Layout móvel](screenshots/mobile.png) | ![Configuração inicial](screenshots/setup.png) |
+
 ## Recursos
 
 - Login no painel de administração com senha de administrador (scrypt) e cookie de sessão HttpOnly,

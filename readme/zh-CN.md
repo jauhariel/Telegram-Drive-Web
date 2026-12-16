@@ -10,6 +10,20 @@ Telegram 账号，将**目录索引**（文件夹、文件、大小、类型、�
 实际文件仍保留在你的 Telegram 账号中（Saved Messages 以及用作文件夹的频道）。此 Web
 应用**不是**独立的 relay/云存储，也不要求 Tauri 桌面应用保持打开。
 
+## 界面截图
+
+| 所有文件夹概览 | 文件夹网格视图 |
+| --- | --- |
+| ![所有文件夹概览](screenshots/overview.png) | ![文件夹网格视图](screenshots/folder-grid.png) |
+
+| 文件预览 | 公开分享页面 |
+| --- | --- |
+| ![文件预览](screenshots/preview.png) | ![公开分享页面](screenshots/share-page.png) |
+
+| 移动端布局 | 首次设置 |
+| --- | --- |
+| ![移动端布局](screenshots/mobile.png) | ![首次设置](screenshots/setup.png) |
+
 ## 功能
 
 - 使用管理员密码（scrypt）登录管理面板，并配有 HttpOnly 会话 Cookie 以及 origin/CSRF
