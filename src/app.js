@@ -507,6 +507,16 @@ export function createApp({
     }),
   );
 
+  app.patch(
+    '/api/folders/:folderId',
+    asyncHandler(async (req, res) => {
+      const folder = await indexer.renameFolder(req.params.folderId, req.body?.name);
+      res.json({
+        folder: { ...folder, sync: indexer.getSyncState(folder.id) },
+      });
+    }),
+  );
+
   app.post(
     '/api/folders/archive',
     asyncHandler(async (req, res) => {

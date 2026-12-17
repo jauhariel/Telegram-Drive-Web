@@ -177,7 +177,7 @@ function cacheElements() {
     'boot-screen', 'auth-screen', 'auth-content', 'drive-shell', 'sidebar', 'sidebar-overlay',
     'sidebar-close-btn', 'menu-btn', 'new-folder-btn', 'folder-nav', 'sidebar-stats', 'account-box',
     'sync-all-btn', 'backup-btn', 'theme-toggle-btn', 'disconnect-telegram-btn', 'logout-btn', 'folder-title',
-    'folder-meta', 'demo-badge', 'delete-folder-btn', 'search-input', 'search-scope-btn',
+    'folder-meta', 'demo-badge', 'delete-folder-btn', 'rename-folder-btn', 'search-input', 'search-scope-btn',
     'sort-select', 'sort-order-btn', 'view-toggle-btn', 'refresh-btn', 'upload-btn',
     'sync-banner', 'drop-overlay', 'drop-target-label', 'content-area', 'pagination',
     'modal-root', 'upload-drawer', 'toast-root', 'file-input', 'back-to-folders-btn',
@@ -881,37 +881,21 @@ function topLevelFolders(folders = state.folders) {
   return folders.filter((folder) => !folder.parentId || !known.has(folder.parentId));
 }
 
-function folderTreeStats() {
+function folderDirectStats() {
   const folders = state.folders;
   const known = new Set(folders.map((folder) => folder.id));
-  const children = new Map();
+  const childCounts = new Map();
   for (const folder of folders) {
     if (!folder.parentId || !known.has(folder.parentId)) continue;
-    if (!children.has(folder.parentId)) children.set(folder.parentId, []);
-    children.get(folder.parentId).push(folder);
+    childCounts.set(folder.parentId, (childCounts.get(folder.parentId) || 0) + 1);
   }
   const stats = new Map();
-  const compute = (folder, stack) => {
-    if (stats.has(folder.id)) return stats.get(folder.id);
-    if (stack.has(folder.id)) return { files: 0, size: 0, subfolders: 0, items: 0 };
-    stack.add(folder.id);
-    let files = Number(folder.fileCount || 0);
-    let size = Number(folder.totalSize || 0);
-    let subfolders = 0;
-    for (const child of children.get(folder.id) || []) {
-      if (stack.has(child.id)) continue;
-      subfolders += 1;
-      const childStats = compute(child, stack);
-      files += childStats.files;
-      size += childStats.size;
-      subfolders += childStats.subfolders;
-    }
-    stack.delete(folder.id);
-    const result = { files, size, subfolders, items: files + subfolders };
-    stats.set(folder.id, result);
-    return result;
-  };
-  for (const folder of folders) compute(folder, new Set());
+  for (const folder of folders) {
+    const files = Number(folder.fileCount || 0);
+    const size = Number(folder.totalSize || 0);
+    const subfolders = childCounts.get(folder.id) || 0;
+    stats.set(folder.id, { files, size, subfolders, items: files + subfolders });
+  }
   return stats;
 }
 
@@ -985,7 +969,7 @@ async function refreshFolders() {
 
 function renderSidebar() {
   const folders = state.folders;
-  const statsMap = folderTreeStats();
+  const statsMap = folderDirectStats();
   const totalFiles = folders.reduce((sum, folder) => sum + Number(folder.fileCount || 0), 0);
   const totalSize = folders.reduce((sum, folder) => sum + Number(folder.totalSize || 0), 0);
   const overviewActive = state.activeFolderId === OVERVIEW_ID;
@@ -1111,7 +1095,7 @@ function updateHeader() {
     const syncingFolders = state.folders.filter((item) => item.sync?.syncing).length;
     if (syncingFolders > 0) metaParts.push(t('header.syncingFolders', { count: syncingFolders }));
   } else if (folder) {
-    const stats = folderTreeStats().get(folder.id);
+    const stats = folderDirectStats().get(folder.id);
     const childCount = directSubfolders(folder.id).length;
     metaParts.push(fileCount(stats?.files ?? Number(folder.fileCount || 0)));
     metaParts.push(formatBytes(stats?.size ?? folder.totalSize));
@@ -1125,10 +1109,9 @@ function updateHeader() {
     }
   }
   els.folderMeta.textContent = metaParts.join(' · ');
-  els.deleteFolderBtn.classList.toggle(
-    'hidden',
-    overview || !folder || folder.kind === 'home' || hasSearch,
-  );
+  const canManageFolder = !overview && folder && folder.kind !== 'home' && !hasSearch;
+  els.deleteFolderBtn.classList.toggle('hidden', !canManageFolder);
+  els.renameFolderBtn.classList.toggle('hidden', !canManageFolder);
   els.newSubfolderBtn.classList.toggle('hidden', overview || !folder);
   els.newFolderInlineBtn.classList.toggle('hidden', overview || !folder);
   const parent = parentFolderOf(folder);
@@ -1462,7 +1445,7 @@ function renderSkeleton() {
 }
 
 function renderFolderCollection(folders, { label, showPath = false } = {}) {
-  const statsMap = folderTreeStats();
+  const statsMap = folderDirectStats();
   const cards = folders
     .map((folder) => {
       const syncing = Boolean(folder.sync?.syncing);
@@ -1652,7 +1635,7 @@ function renderOverviewContent() {
     `;
     return;
   }
-  const statsMap = folderTreeStats();
+  const statsMap = folderDirectStats();
   els.contentArea.innerHTML = `<div class="folder-overview-list">${visibleFolders
     .map((folder) => renderFolderCard(folder, statsMap.get(folder.id)))
     .join('')}</div>`;
@@ -2496,6 +2479,31 @@ function openNewFolderModal(presetParentId = undefined) {
   });
 }
 
+function openRenameFolderModal() {
+  const folder = activeFolder();
+  if (!folder || folder.kind === 'home') return;
+  openPromptModal({
+    title: t('renameFolder.title'),
+    subtitle: folder.name,
+    label: t('rename.label'),
+    initialValue: folder.name,
+    confirmLabel: t('rename.confirm'),
+    iconName: 'edit',
+    onSubmit: async (value) => {
+      if (value.length > 100) {
+        throw new Error(t('newFolder.errLong'));
+      }
+      await api(`/api/folders/${encodeURIComponent(folder.id)}`, {
+        method: 'PATCH',
+        body: { name: value },
+      });
+      toast(t('renameFolder.success'), 'success');
+      await refreshFolders();
+      renderContent();
+    },
+  });
+}
+
 function openDeleteFolderModal() {
   const folder = activeFolder();
   if (!folder || folder.kind === 'home') return;
@@ -3007,6 +3015,7 @@ function bindEvents() {
   });
 
   els.deleteFolderBtn.addEventListener('click', openDeleteFolderModal);
+  els.renameFolderBtn.addEventListener('click', openRenameFolderModal);
 
   let searchTimer = null;
   els.searchInput.addEventListener('input', () => {

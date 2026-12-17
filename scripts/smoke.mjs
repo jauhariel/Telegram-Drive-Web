@@ -413,6 +413,24 @@ async function runJourney(baseUrl) {
   payload = await session.expectJson('/api/folders', 200);
   assert.ok(payload.folders.some((folder) => folder.id === folderId));
 
+  payload = await session.expectJson(`/api/folders/${folderId}`, 200, {
+    method: 'PATCH',
+    body: { name: 'Smoke Renamed Folder' },
+  });
+  assert.equal(payload.folder.name, 'Smoke Renamed Folder');
+  assert.match(payload.folder.title, /^Smoke Renamed Folder \[TD\]$/);
+  await session.expectJson('/api/folders/home', 400, {
+    method: 'PATCH',
+    body: { name: 'Home Baru' },
+  });
+  await session.expectJson(`/api/folders/${folderId}`, 400, {
+    method: 'PATCH',
+    body: { name: '' },
+  });
+  payload = await session.expectJson('/api/folders/discover', 200, { method: 'POST' });
+  assert.equal(payload.folders.find((folder) => folder.id === folderId).name, 'Smoke Renamed Folder');
+  pass('folder rename updates the Telegram fixture and index while Saved Messages stays fixed');
+
   const childPayload = await session.expectJson('/api/folders', 201, {
     method: 'POST',
     body: { name: 'Smoke Child', parentId: folderId },

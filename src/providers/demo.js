@@ -530,6 +530,16 @@ export class DemoProvider {
     return true;
   }
 
+  async renameFolder(folder, name) {
+    const folderId = String(folder.id);
+    const target = this.demoFolders.find((item) => String(item.channelId) === folderId);
+    if (!target) throw new HttpError(404, 'FOLDER_NOT_FOUND', 'Folder not found.');
+    const displayName = String(name || '').trim();
+    target.title = `${displayName} [TD]`;
+    target.name = displayName;
+    return { title: target.title, name: displayName };
+  }
+
   async deleteFolder(folder) {
     const folderId = String(folder.id);
     const index = this.demoFolders.findIndex((item) => String(item.channelId) === folderId);

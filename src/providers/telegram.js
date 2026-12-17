@@ -1080,6 +1080,29 @@ export class TelegramProvider {
     return true;
   }
 
+  async renameFolder(folder, name) {
+    if (!folder || folder.kind === 'home') {
+      throw new HttpError(400, 'CANNOT_RENAME_HOME', 'Saved Messages cannot be renamed as a folder.');
+    }
+    const displayName = safeDisplayName(name, 'Folder');
+    const client = await this.ready();
+    const { channelId, accessHash } = this.folderChannel(folder);
+    const title = `${displayName} [TD]`;
+    await this.operation(
+      client.invoke(
+        new Api.channels.EditTitle({
+          channel: new Api.InputChannel({
+            channelId: bigInt(channelId),
+            accessHash: bigInt(accessHash),
+          }),
+          title,
+        }),
+      ),
+      'Ubah nama folder di Telegram timeout.',
+    );
+    return { title, name: displayName };
+  }
+
   async deleteFolder(folder) {
     const client = await this.ready();
     if (!folder || folder.kind === 'home') {

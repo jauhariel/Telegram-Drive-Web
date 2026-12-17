@@ -261,6 +261,29 @@ export class Indexer {
     return folder;
   }
 
+  async renameFolder(folderId, name) {
+    const folder = this.store.getFolder(folderId);
+    if (!folder) throw new HttpError(404, 'FOLDER_NOT_FOUND', 'Folder not found.');
+    if (folder.kind === 'home') {
+      throw new HttpError(400, 'CANNOT_RENAME_HOME', 'Saved Messages cannot be renamed as a folder.');
+    }
+    const displayName = String(name ?? '').trim();
+    if (!displayName) throw new HttpError(400, 'INVALID_NAME', 'Folder name cannot be empty.');
+    if (displayName.length > 100) {
+      throw new HttpError(400, 'INVALID_NAME', 'Folder name must be 100 characters or fewer.');
+    }
+    const status = this.provider.status();
+    if (!status.authorized) {
+      throw new HttpError(409, 'TELEGRAM_NOT_CONNECTED', 'Connect your Telegram account first.');
+    }
+    const renamed = await this.provider.renameFolder(folder, displayName);
+    return this.store.renameFolder(
+      folder.id,
+      renamed?.name || displayName,
+      renamed?.title || null,
+    );
+  }
+
   async archiveAllFolders() {
     const channels = this.store.getFolders().filter((folder) => folder.kind !== 'home');
     if (!channels.length) return { archived: 0, total: 0, skipped: 0 };

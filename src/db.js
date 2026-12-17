@@ -390,6 +390,17 @@ export class Store {
     return this.getFolder(id);
   }
 
+  renameFolder(folderId, name, title = null) {
+    const id = String(folderId);
+    const displayName = String(name || '').trim();
+    const nextTitle = String(title || `${displayName} [TD]`);
+    const now = nowSeconds();
+    this.db
+      .prepare('UPDATE folders SET title = ?, name = ?, updated_at = ? WHERE id = ?')
+      .run(nextTitle, folderDisplayName(nextTitle) || displayName, now, id);
+    return this.getFolder(id);
+  }
+
   getFolders() {
     return this.db
       .prepare(
