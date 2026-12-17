@@ -130,6 +130,19 @@ function loadLocal(key, fallback) {
   }
 }
 
+function loadCollapsedFolders() {
+  try {
+    const parsed = JSON.parse(loadLocal('collapsed_folders', '[]'));
+    return new Set(Array.isArray(parsed) ? parsed.filter((id) => typeof id === 'string') : []);
+  } catch {
+    return new Set();
+  }
+}
+
+function saveCollapsedFolders() {
+  saveLocal('collapsed_folders', JSON.stringify([...state.collapsedFolders]));
+}
+
 class ApiError extends Error {
   constructor(message, code, status) {
     super(message);
@@ -145,6 +158,7 @@ const state = {
   auth: null,
   status: null,
   folders: [],
+  collapsedFolders: loadCollapsedFolders(),
   sync: null,
   activeFolderId: loadLocal('active_folder', OVERVIEW_ID),
   activeSync: null,
@@ -1012,16 +1026,19 @@ function renderSidebar() {
   const overviewActive = state.activeFolderId === OVERVIEW_ID;
   const overviewSyncing = folders.some((folder) => folder.sync?.syncing);
   const overviewItem = `
-    <button type="button" class="folder-item overview-item ${overviewActive ? 'active' : ''}" data-folder-id="${OVERVIEW_ID}" title="${escapeHtml(t('overview.title'))}">
-      <span class="folder-icon" style="--hue:205">${ic('grid')}</span>
-      <span class="folder-text">
-        <span class="folder-name">${escapeHtml(t('overview.title'))}</span>
-        <span class="folder-sub">${escapeHtml(folderCount(folders.length))} · ${escapeHtml(fileCount(totalFiles))}</span>
-      </span>
-      ${overviewSyncing
-        ? `<span class="spinner folder-sync" aria-label="${escapeHtml(t('sidebar.syncingAria'))}"></span>`
-        : `<span class="folder-count">${folders.length}</span>`}
-    </button>
+    <div class="folder-row" style="padding-inline-start:8px">
+      <span class="folder-toggle-spacer" aria-hidden="true"></span>
+      <button type="button" class="folder-item overview-item ${overviewActive ? 'active' : ''}" data-folder-id="${OVERVIEW_ID}" title="${escapeHtml(t('overview.title'))}">
+        <span class="folder-icon" style="--hue:205">${ic('grid')}</span>
+        <span class="folder-text">
+          <span class="folder-name">${escapeHtml(t('overview.title'))}</span>
+          <span class="folder-sub">${escapeHtml(folderCount(folders.length))} · ${escapeHtml(fileCount(totalFiles))}</span>
+        </span>
+        ${overviewSyncing
+          ? `<span class="spinner folder-sync" aria-label="${escapeHtml(t('sidebar.syncingAria'))}"></span>`
+          : `<span class="folder-count">${folders.length}</span>`}
+      </button>
+    </div>
   `;
   const childrenByParent = new Map();
   const known = new Set(folders.map((folder) => folder.id));
@@ -1049,16 +1066,27 @@ function renderSidebar() {
         const nested = depth > 0;
         const stats = statsMap.get(folder.id);
         const itemCount = stats ? stats.items : Number(folder.fileCount || 0);
+        const hasChildren = (childrenByParent.get(folder.id) || []).length > 0;
+        const collapsed = hasChildren && state.collapsedFolders.has(folder.id);
+        const toggleLabel = t(collapsed ? 'sidebar.expandFolder' : 'sidebar.collapseFolder', {
+          name: folder.name,
+        });
+        const toggle = hasChildren
+          ? `<button type="button" class="folder-toggle" data-toggle-folder="${escapeHtml(folder.id)}" aria-expanded="${collapsed ? 'false' : 'true'}" aria-label="${escapeHtml(toggleLabel)}" title="${escapeHtml(toggleLabel)}">${ic('chevronRight')}</button>`
+          : '<span class="folder-toggle-spacer" aria-hidden="true"></span>';
         return `
-          <button type="button" class="folder-item ${active ? 'active' : ''} ${nested ? 'is-nested' : ''}" style="padding-inline-start:${8 + depth * 15}px" data-folder-id="${escapeHtml(folder.id)}" title="${escapeHtml(folder.name)}">
-            <span class="folder-icon" style="--hue:${folderHue(folder)}">${ic(isHome ? 'home' : 'folder')}</span>
-            <span class="folder-text">
-              <span class="folder-name">${escapeHtml(folder.name)}</span>
-              <span class="folder-sub">${escapeHtml(sub)}${error ? escapeHtml(t('sidebar.syncFailedSuffix')) : ''}</span>
-            </span>
-            ${syncing ? `<span class="spinner folder-sync" aria-label="${escapeHtml(t('sidebar.syncingAria'))}"></span>` : `<span class="folder-count">${itemCount}</span>`}
-          </button>
-        ` + renderTree(folder.id, depth + 1, seen);
+          <div class="folder-row" style="padding-inline-start:${8 + depth * 15}px">
+            ${toggle}
+            <button type="button" class="folder-item ${active ? 'active' : ''} ${nested ? 'is-nested' : ''}" data-folder-id="${escapeHtml(folder.id)}" title="${escapeHtml(folder.name)}">
+              <span class="folder-icon" style="--hue:${folderHue(folder)}">${ic(isHome ? 'home' : 'folder')}</span>
+              <span class="folder-text">
+                <span class="folder-name">${escapeHtml(folder.name)}</span>
+                <span class="folder-sub">${escapeHtml(sub)}${error ? escapeHtml(t('sidebar.syncFailedSuffix')) : ''}</span>
+              </span>
+              ${syncing ? `<span class="spinner folder-sync" aria-label="${escapeHtml(t('sidebar.syncingAria'))}"></span>` : `<span class="folder-count">${itemCount}</span>`}
+            </button>
+          </div>
+        ` + (collapsed ? '' : renderTree(folder.id, depth + 1, seen));
       })
       .join('');
   };
@@ -2915,6 +2943,14 @@ function openFolder(folderId, { closeMobile = true } = {}) {
     }
     return;
   }
+  const target = state.folders.find((folder) => folder.id === id);
+  if (target) {
+    let expanded = false;
+    for (const ancestor of folderAncestors(target)) {
+      if (state.collapsedFolders.delete(ancestor.id)) expanded = true;
+    }
+    if (expanded) saveCollapsedFolders();
+  }
   state.activeFolderId = id;
   state.page = 1;
   state.search = '';
@@ -3050,6 +3086,16 @@ function bindEvents() {
   els.sidebarOverlay.addEventListener('click', closeSidebar);
 
   els.folderNav.addEventListener('click', (event) => {
+    const toggle = event.target.closest('[data-toggle-folder]');
+    if (toggle) {
+      event.stopPropagation();
+      const id = toggle.dataset.toggleFolder;
+      if (state.collapsedFolders.has(id)) state.collapsedFolders.delete(id);
+      else state.collapsedFolders.add(id);
+      saveCollapsedFolders();
+      renderSidebar();
+      return;
+    }
     const button = event.target.closest('[data-folder-id]');
     if (!button) return;
     openFolder(button.dataset.folderId);
