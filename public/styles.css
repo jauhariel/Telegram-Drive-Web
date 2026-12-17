@@ -809,7 +809,7 @@ svg {
   border-top: 1px solid var(--border);
   padding-top: 10px;
   display: flex;
-  flex-direction: column;
+  align-items: center;
   gap: 8px;
   flex: 0 0 auto;
 }
@@ -818,8 +818,9 @@ svg {
   display: flex;
   align-items: center;
   gap: 9px;
-  padding: 6px 6px 2px;
+  padding: 4px 2px;
   min-width: 0;
+  flex: 1 1 auto;
 }
 
 .avatar {
@@ -860,12 +861,13 @@ svg {
 .sidebar-actions {
   display: flex;
   align-items: center;
-  gap: 6px;
-  padding: 0 2px 2px;
+  gap: 5px;
+  flex: 0 0 auto;
 }
 
-.sidebar-actions .icon-btn:last-child {
-  margin-inline-start: auto;
+.sidebar-actions .icon-btn {
+  width: 32px;
+  height: 32px;
 }
 
 /* Workspace + topbar */
@@ -3837,8 +3839,8 @@ html[data-theme="light"] .preview-modal .modal-body {
   }
 
   .sidebar-actions .icon-btn {
-    width: 34px;
-    height: 34px;
+    width: 32px;
+    height: 32px;
   }
 
   .workspace {
