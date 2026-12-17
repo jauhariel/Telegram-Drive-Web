@@ -3262,15 +3262,6 @@ html[data-theme="light"] .preview-modal .modal-body {
     max-width: 130px;
   }
 
-  .folder-action-btn {
-    width: 30px;
-    padding: 0;
-  }
-
-  .folder-action-btn span {
-    display: none;
-  }
-
   .primary-btn span {
     display: none;
   }
