@@ -158,6 +158,9 @@ const state = {
   searchScope: loadLocal('search_scope', 'folder') === 'all' ? 'all' : 'folder',
   sort: ['name', 'date', 'size'].includes(loadLocal('sort', 'name')) ? loadLocal('sort', 'name') : 'name',
   order: loadLocal('order', 'asc') === 'desc' ? 'desc' : 'asc',
+  folderFilter: ['all', 'files', 'subfolders', 'empty'].includes(loadLocal('folder_filter', 'all'))
+    ? loadLocal('folder_filter', 'all')
+    : 'all',
   view: loadLocal('view', 'grid') === 'list' ? 'list' : 'grid',
   theme: loadLocal('theme', 'dark') === 'light' ? 'light' : 'dark',
   loading: false,
@@ -179,9 +182,9 @@ function cacheElements() {
     'sync-all-btn', 'backup-btn', 'theme-toggle-btn', 'disconnect-telegram-btn', 'logout-btn', 'folder-title',
     'folder-meta', 'demo-badge', 'delete-folder-btn', 'rename-folder-btn', 'search-input', 'search-scope-btn',
     'sort-select', 'sort-order-btn', 'view-toggle-btn', 'refresh-btn', 'upload-btn',
-    'sync-banner', 'drop-overlay', 'drop-target-label', 'content-area', 'pagination',
+    'folder-filter-select', 'sync-banner', 'drop-overlay', 'drop-target-label', 'content-area', 'pagination',
     'modal-root', 'upload-drawer', 'toast-root', 'file-input', 'back-to-folders-btn',
-    'file-controls', 'folder-breadcrumb', 'new-subfolder-btn', 'new-folder-inline-btn',
+    'file-controls', 'folder-breadcrumb', 'new-folder-inline-btn',
     'archive-folders-btn', 'language-select', 'auth-language-select',
   ];
   for (const id of ids) {
@@ -1112,7 +1115,6 @@ function updateHeader() {
   const canManageFolder = !overview && folder && folder.kind !== 'home' && !hasSearch;
   els.deleteFolderBtn.classList.toggle('hidden', !canManageFolder);
   els.renameFolderBtn.classList.toggle('hidden', !canManageFolder);
-  els.newSubfolderBtn.classList.toggle('hidden', overview || !folder);
   els.newFolderInlineBtn.classList.toggle('hidden', overview || !folder);
   const parent = parentFolderOf(folder);
   const backLabel = overview ? t('overview.title') : parent?.name || t('overview.title');
@@ -1145,7 +1147,12 @@ function updateHeader() {
   els.searchScopeBtn.textContent =
     state.searchScope === 'all' ? t('search.scopeAll') : t('search.scopeFolder');
   els.searchScopeBtn.classList.toggle('all', state.searchScope === 'all');
-  els.fileControls.classList.toggle('hidden', overview && !hasSearch);
+  const showOverviewFilter = overview && !hasSearch;
+  els.fileControls.classList.remove('hidden');
+  els.folderFilterSelect.classList.toggle('hidden', !showOverviewFilter);
+  els.sortSelect.classList.toggle('hidden', showOverviewFilter);
+  els.sortOrderBtn.classList.toggle('hidden', showOverviewFilter);
+  els.folderFilterSelect.value = state.folderFilter;
   els.uploadBtn.classList.toggle('hidden', overview);
   els.refreshBtn.title = overview ? t('header.syncAllTitle') : t('header.syncFolderTitle');
   els.searchInput.placeholder = overview
@@ -1603,9 +1610,13 @@ function renderContent() {
   }
 }
 
+function overviewViewClass() {
+  return state.view === 'list' ? 'folder-overview-list' : 'folder-overview-grid';
+}
+
 function renderOverviewContent() {
   const folders = state.folders;
-  const visibleFolders = topLevelFolders(folders);
+  const topFolders = topLevelFolders(folders);
   if (state.loading && !folders.length) {
     const skeletons = Array.from({ length: 3 }, () => `
       <div class="skeleton-folder-card">
@@ -1620,11 +1631,11 @@ function renderOverviewContent() {
     `).join('');
     els.contentArea.innerHTML = `
       <div class="loading-inline"><span class="spinner"></span><span>${escapeHtml(t('content.loadingFolders'))}</span></div>
-      <div class="folder-overview-list">${skeletons}</div>
+      <div class="${overviewViewClass()}">${skeletons}</div>
     `;
     return;
   }
-  if (!visibleFolders.length) {
+  if (!topFolders.length) {
     els.contentArea.innerHTML = `
       <div class="empty-state">
         <span class="empty-icon">${ic('folder')}</span>
@@ -1636,7 +1647,25 @@ function renderOverviewContent() {
     return;
   }
   const statsMap = folderDirectStats();
-  els.contentArea.innerHTML = `<div class="folder-overview-list">${visibleFolders
+  const visibleFolders = topFolders.filter((folder) => {
+    const stats = statsMap.get(folder.id) || { files: 0, subfolders: 0, items: 0 };
+    if (state.folderFilter === 'files') return stats.files > 0;
+    if (state.folderFilter === 'subfolders') return stats.subfolders > 0;
+    if (state.folderFilter === 'empty') return stats.items === 0;
+    return true;
+  });
+  if (!visibleFolders.length) {
+    els.contentArea.innerHTML = `
+      <div class="empty-state">
+        <span class="empty-icon">${ic('search')}</span>
+        <h2>${escapeHtml(t('content.noFilterFoldersTitle'))}</h2>
+        <p>${escapeHtml(t('content.noFilterFoldersBody'))}</p>
+        <button class="primary-btn" type="button" data-reset-folder-filter>${ic('refresh')} ${escapeHtml(t('filter.reset'))}</button>
+      </div>
+    `;
+    return;
+  }
+  els.contentArea.innerHTML = `<div class="${overviewViewClass()}">${visibleFolders
     .map((folder) => renderFolderCard(folder, statsMap.get(folder.id)))
     .join('')}</div>`;
 }
@@ -1668,7 +1697,7 @@ function renderFolderCard(folder, stats) {
       <button type="button" class="folder-card-head" data-open-folder="${escapeHtml(folder.id)}">
         <span class="folder-icon folder-card-icon" style="--hue:${folderHue(folder)}">${ic(isHome ? 'home' : 'folder')}</span>
         <span class="folder-card-title">
-          <span class="folder-card-name">${escapeHtml(folder.name)}${isHome ? ' <span class="folder-badge">HOME</span>' : ''}</span>
+          <span class="folder-card-name"><span class="folder-card-name-text">${escapeHtml(folder.name)}</span>${isHome ? '<span class="folder-badge">HOME</span>' : ''}</span>
           <span class="folder-card-sub">${escapeHtml(sub)}</span>
         </span>
         <span class="folder-card-stats">
@@ -2979,11 +3008,6 @@ function bindEvents() {
     openNewFolderModal();
   });
 
-  els.newSubfolderBtn.addEventListener('click', () => {
-    const folder = activeFolder();
-    if (folder) openNewFolderModal(folder.id);
-  });
-
   els.newFolderInlineBtn.addEventListener('click', () => {
     const folder = activeFolder();
     if (folder) openNewFolderModal(folder.id);
@@ -3053,6 +3077,12 @@ function bindEvents() {
     }
   });
 
+  els.folderFilterSelect.addEventListener('change', () => {
+    state.folderFilter = els.folderFilterSelect.value;
+    saveLocal('folder_filter', state.folderFilter);
+    renderContent();
+  });
+
   els.sortSelect.addEventListener('change', () => {
     state.sort = els.sortSelect.value;
     saveLocal('sort', state.sort);
@@ -3093,6 +3123,13 @@ function bindEvents() {
   });
 
   els.contentArea.addEventListener('click', (event) => {
+    if (event.target.closest('[data-reset-folder-filter]')) {
+      state.folderFilter = 'all';
+      saveLocal('folder_filter', state.folderFilter);
+      els.folderFilterSelect.value = 'all';
+      renderContent();
+      return;
+    }
     if (event.target.closest('[data-empty-upload]')) {
       els.fileInput.click();
       return;

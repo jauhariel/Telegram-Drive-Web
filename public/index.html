@@ -122,9 +122,16 @@
             </div>
             <div class="folder-meta-row">
               <span id="folder-meta"></span>
-              <button id="new-subfolder-btn" class="text-action hidden" type="button" data-i18n="folder.newSubfolder">+ Subfolder</button>
-              <button id="rename-folder-btn" class="text-action hidden" type="button" data-i18n="folder.rename">Ubah nama folder</button>
-              <button id="delete-folder-btn" class="text-danger hidden" type="button" data-i18n="folder.delete">Hapus folder</button>
+              <span class="folder-actions">
+                <button id="rename-folder-btn" class="folder-action-btn hidden" type="button" title="Ubah nama folder" data-i18n-title="folder.rename" aria-label="Ubah nama folder" data-i18n-aria-label="folder.rename">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 20h9" /><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z" /></svg>
+                  <span data-i18n="folder.rename">Ubah nama folder</span>
+                </button>
+                <button id="delete-folder-btn" class="folder-action-btn danger hidden" type="button" title="Hapus folder" data-i18n-title="folder.delete" aria-label="Hapus folder" data-i18n-aria-label="folder.delete">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M3 6h18M8 6V4h8v2M19 6l-1 14H6L5 6M10 11v6M14 11v6" /></svg>
+                  <span data-i18n="folder.delete">Hapus folder</span>
+                </button>
+              </span>
             </div>
             <nav id="folder-breadcrumb" class="breadcrumb hidden" aria-label="Lokasi folder" data-i18n-aria-label="breadcrumb.label"></nav>
           </div>
@@ -137,6 +144,12 @@
             </div>
 
             <div class="control-group" id="file-controls">
+              <select id="folder-filter-select" class="select hidden" aria-label="Filter folder" data-i18n-aria-label="filter.folderLabel">
+                <option value="all" data-i18n="search.scopeAll">Semua folder</option>
+                <option value="files" data-i18n="filter.withFiles">Ada file</option>
+                <option value="subfolders" data-i18n="filter.withSubfolders">Ada subfolder</option>
+                <option value="empty" data-i18n="filter.empty">Kosong</option>
+              </select>
               <select id="sort-select" class="select" aria-label="Urutkan file" data-i18n-aria-label="sort.label">
                 <option value="name" data-i18n="sort.name">Nama</option>
                 <option value="date" data-i18n="sort.date">Tanggal</option>
