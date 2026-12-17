@@ -1546,9 +1546,39 @@ function renderSkeleton() {
   return `<div class="skeleton-grid">${cards}</div>`;
 }
 
+function folderSortTimestamp(folder) {
+  const value = folder.updatedAt || folder.lastIndexedAt || folder.createdAt;
+  const time = value ? new Date(value).getTime() : 0;
+  return Number.isFinite(time) ? time : 0;
+}
+
+function sortFolderItems(folders, statsMap) {
+  const direction = state.order === 'desc' ? -1 : 1;
+  const byName = (a, b) =>
+    String(a.name || '').localeCompare(String(b.name || ''), getLanguage(), {
+      sensitivity: 'base',
+      numeric: true,
+    });
+  return [...folders].sort((a, b) => {
+    let diff = 0;
+    if (state.sort === 'date') {
+      diff = folderSortTimestamp(a) - folderSortTimestamp(b);
+    } else if (state.sort === 'size') {
+      const sizeA = Number(statsMap.get(a.id)?.size ?? a.totalSize ?? 0);
+      const sizeB = Number(statsMap.get(b.id)?.size ?? b.totalSize ?? 0);
+      diff = sizeA - sizeB;
+    } else {
+      diff = byName(a, b);
+    }
+    if (diff === 0) diff = byName(a, b);
+    return diff * direction;
+  });
+}
+
 function renderFolderCollection(folders, { label, showPath = false } = {}) {
   const statsMap = folderDirectStats();
-  const cards = folders
+  const orderedFolders = sortFolderItems(folders, statsMap);
+  const cards = orderedFolders
     .map((folder) => {
       const syncing = Boolean(folder.sync?.syncing);
       const stats = statsMap.get(folder.id) || {
