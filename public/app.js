@@ -203,14 +203,14 @@ function cacheElements() {
   const ids = [
     'boot-screen', 'auth-screen', 'auth-content', 'drive-shell', 'sidebar', 'sidebar-overlay',
     'sidebar-close-btn', 'menu-btn', 'new-folder-btn', 'folder-nav', 'sidebar-stats', 'account-box',
-    'sync-all-btn', 'backup-btn', 'theme-toggle-btn', 'disconnect-telegram-btn', 'logout-btn', 'folder-title',
+    'logout-btn', 'folder-title',
     'folder-meta', 'demo-badge', 'delete-folder-btn', 'rename-folder-btn', 'move-folder-btn', 'search-input', 'search-scope-btn',
     'sort-select', 'sort-order-btn', 'view-toggle-btn', 'refresh-btn', 'upload-btn',
     'folder-filter-select', 'sync-banner', 'drop-overlay', 'drop-target-label', 'content-area', 'pagination',
     'modal-root', 'upload-drawer', 'toast-root', 'file-input', 'back-to-folders-btn',
     'file-controls', 'folder-breadcrumb', 'new-folder-inline-btn',
     'select-btn', 'selection-bar', 'selection-count', 'select-all-btn', 'select-clear-btn',
-    'selection-download-btn', 'upload-mini-btn', 'settings-btn', 'archive-folders-btn', 'language-select', 'auth-language-select',
+    'selection-download-btn', 'upload-mini-btn', 'settings-btn', 'auth-language-select',
   ];
   for (const id of ids) {
     els[id.replace(/-([a-z])/g, (_, c) => c.toUpperCase())] = document.getElementById(id);
@@ -257,16 +257,12 @@ function setTheme(theme) {
     state.theme === 'light' ? '#eff4fb' : '#0b1120',
   );
   saveLocal('theme', state.theme);
-  if (els.themeToggleBtn) {
-    els.themeToggleBtn.innerHTML = ic(state.theme === 'light' ? 'moon' : 'sun');
-    els.themeToggleBtn.title = t(state.theme === 'light' ? 'header.themeToDark' : 'header.themeToLight');
-  }
 }
 
 function initLanguage() {
   setLanguage(getLanguage());
   applyStaticTranslations();
-  for (const select of [els.authLanguageSelect, els.languageSelect].filter(Boolean)) {
+  for (const select of [els.authLanguageSelect].filter(Boolean)) {
     select.innerHTML = languageOptionsHtml(getLanguage());
     select.value = getLanguage();
     select.addEventListener('change', () => {
@@ -1154,8 +1150,6 @@ function updateAccountBox() {
     </span>
   `;
   els.demoBadge.classList.toggle('hidden', !demo);
-  els.disconnectTelegramBtn.classList.toggle('hidden', demo);
-  els.archiveFoldersBtn.classList.toggle('hidden', demo);
 }
 
 function updateHeader() {
@@ -1260,7 +1254,6 @@ function updateHeader() {
   els.selectBtn.title = selectLabel;
   els.selectBtn.setAttribute('aria-label', selectLabel);
   els.selectBtn.setAttribute('aria-pressed', state.selectionMode ? 'true' : 'false');
-  els.themeToggleBtn.innerHTML = ic(state.theme === 'light' ? 'moon' : 'sun');
   if (els.searchInput.value !== state.search && document.activeElement !== els.searchInput) {
     els.searchInput.value = state.search;
   }
@@ -1318,10 +1311,8 @@ function updateSyncUI() {
   const refreshBusy = overviewMode
     ? Boolean(allSyncing || anyFolderSyncing || discoverySyncing)
     : Boolean(activeJob?.syncing);
-  els.syncAllBtn.classList.toggle('spinning', allSyncing);
   els.refreshBtn.classList.toggle('spinning', refreshBusy);
-  els.refreshBtn.disabled = refreshBusy;
-  els.syncAllBtn.disabled = allSyncing || discoverySyncing;
+  els.refreshBtn.disabled = refreshBusy || allSyncing || discoverySyncing;
 }
 
 async function loadFiles({ silent = false } = {}) {
@@ -2246,6 +2237,7 @@ async function openSettingsModal() {
             <div class="settings-actions-row">
               <button class="primary-btn" type="submit" id="change-password-submit">${ic('key')} ${escapeHtml(t('action.save'))}</button>
               <button class="secondary-btn" type="button" id="logout-others-btn">${ic('logout')} ${escapeHtml(t('settings.logoutOthers'))}</button>
+              <button class="secondary-btn" type="button" id="settings-logout-btn">${ic('logout')} ${escapeHtml(t('sidebar.logoutTitle'))}</button>
             </div>
           </form>
         </section>
@@ -2448,8 +2440,7 @@ async function openSettingsModal() {
   });
 
   $('#settings-disconnect-btn')?.addEventListener('click', () => {
-    closeModal();
-    els.disconnectTelegramBtn.click();
+    openDisconnectTelegramModal();
   });
 
   $('#settings-backup-btn')?.addEventListener('click', () => {
@@ -2457,13 +2448,16 @@ async function openSettingsModal() {
   });
 
   $('#settings-archive-btn')?.addEventListener('click', () => {
-    closeModal();
-    els.archiveFoldersBtn.click();
+    openArchiveFoldersModal();
   });
 
   $('#settings-sync-btn')?.addEventListener('click', () => {
     closeModal();
-    els.syncAllBtn.click();
+    syncAllFolders();
+  });
+
+  $('#settings-logout-btn')?.addEventListener('click', () => {
+    openLogoutModal();
   });
 }
 
@@ -4007,69 +4001,65 @@ async function syncAllFolders() {
 // Event wiring
 // ---------------------------------------------------------------------------
 
+function openLogoutModal() {
+  openConfirmModal({
+    title: t('logout.title'),
+    message: t('logout.message'),
+    confirmLabel: t('logout.confirm'),
+    danger: false,
+    iconName: 'logout',
+    onConfirm: async () => {
+      await api('/api/auth/logout', { method: 'POST' });
+      window.location.reload();
+    },
+  });
+}
+
+function openDisconnectTelegramModal() {
+  openConfirmModal({
+    title: t('disconnect.title'),
+    message: t('disconnect.message'),
+    confirmLabel: t('disconnect.confirm'),
+    danger: true,
+    iconName: 'disconnect',
+    onConfirm: async () => {
+      const result = await api('/api/telegram/logout', { method: 'POST' });
+      state.status = result.status;
+      state.folders = [];
+      state.files = [];
+      state.discoveryRequested = false;
+      hideUploadDrawer();
+      showTelegramConnect(result.telegram);
+    },
+  });
+}
+
+function openArchiveFoldersModal() {
+  openConfirmModal({
+    title: t('archive.title'),
+    message: t('archive.message'),
+    confirmLabel: t('archive.confirm'),
+    danger: false,
+    iconName: 'archive',
+    onConfirm: async () => {
+      const result = await api('/api/folders/archive', { method: 'POST' });
+      if (result.archived > 0) {
+        toast(t('archive.success', { count: result.archived }), 'success');
+      } else if (result.total === 0) {
+        toast(t('archive.empty'), 'info');
+      } else {
+        toast(t('archive.none'), 'error');
+      }
+      if (result.skipped > 0) {
+        toast(t('archive.skipped', { count: result.skipped }), 'error');
+      }
+    },
+  });
+}
+
 function bindEvents() {
   els.settingsBtn.addEventListener('click', openSettingsModal);
-  els.backupBtn.addEventListener('click', openBackupModal);
-
-  els.themeToggleBtn.addEventListener('click', () => {
-    setTheme(state.theme === 'light' ? 'dark' : 'light');
-  });
-
-  els.logoutBtn.addEventListener('click', () => {
-    openConfirmModal({
-      title: t('logout.title'),
-      message: t('logout.message'),
-      confirmLabel: t('logout.confirm'),
-      danger: false,
-      iconName: 'logout',
-      onConfirm: async () => {
-        await api('/api/auth/logout', { method: 'POST' });
-        window.location.reload();
-      },
-    });
-  });
-
-  els.disconnectTelegramBtn.addEventListener('click', () => {
-    openConfirmModal({
-      title: t('disconnect.title'),
-      message: t('disconnect.message'),
-      confirmLabel: t('disconnect.confirm'),
-      danger: true,
-      iconName: 'disconnect',
-      onConfirm: async () => {
-        const result = await api('/api/telegram/logout', { method: 'POST' });
-        state.status = result.status;
-        state.folders = [];
-        state.files = [];
-        state.discoveryRequested = false;
-        hideUploadDrawer();
-        showTelegramConnect(result.telegram);
-      },
-    });
-  });
-
-  els.archiveFoldersBtn.addEventListener('click', () => {
-    openConfirmModal({
-      title: t('archive.title'),
-      message: t('archive.message'),
-      confirmLabel: t('archive.confirm'),
-      danger: false,
-      iconName: 'archive',
-      onConfirm: async () => {
-        const result = await api('/api/folders/archive', { method: 'POST' });
-        if (result.archived > 0) {
-          toast(t('archive.success', { count: result.archived }), 'success');
-        } else if (result.total === 0) {
-          toast(t('archive.empty'), 'info');
-        } else {
-          toast(t('archive.none'), 'error');
-        }
-        if (result.skipped > 0) {
-          toast(t('archive.skipped', { count: result.skipped }), 'error');
-        }
-      },
-    });
-  });
+  els.logoutBtn.addEventListener('click', openLogoutModal);
 
   els.newFolderBtn.addEventListener('click', () => {
     closeSidebar();
@@ -4219,7 +4209,6 @@ function bindEvents() {
   });
 
   els.refreshBtn.addEventListener('click', syncActiveFolder);
-  els.syncAllBtn.addEventListener('click', syncAllFolders);
 
   els.syncBanner.addEventListener('click', (event) => {
     if (event.target.closest('[data-sync-retry]')) syncActiveFolder();

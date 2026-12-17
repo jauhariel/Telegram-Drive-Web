@@ -207,8 +207,13 @@ async function runJourney(baseUrl) {
   assert.equal(response.status, 200);
   const html = await response.text();
   assert.match(html, /Telegram Drive Web/);
-  assert.match(html, /id="language-select"/);
   assert.match(html, /id="auth-language-select"/);
+  assert.match(html, /id="settings-btn"/);
+  assert.match(html, /id="logout-btn"/);
+  assert.doesNotMatch(
+    html,
+    /id="(?:language-select|sync-all-btn|archive-folders-btn|backup-btn|theme-toggle-btn|disconnect-telegram-btn)"/,
+  );
   assert.ok(response.headers.get('content-security-policy')?.includes("default-src 'self'"));
   assert.equal(response.headers.get('x-frame-options'), 'DENY');
   const i18nAsset = await session.request('/i18n.js');
