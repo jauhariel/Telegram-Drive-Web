@@ -945,6 +945,8 @@ svg {
 }
 
 #folder-meta {
+  flex: 1 1 auto;
+  min-width: 0;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -2399,12 +2401,28 @@ html[data-theme="light"] .preview-modal .modal-body {
 }
 
 .folder-meta-row {
-  flex-wrap: wrap;
-  row-gap: 4px;
+  flex-wrap: nowrap;
+  gap: 6px 10px;
 }
 
 #folder-meta {
-  white-space: normal;
+  flex: 1 1 auto;
+  min-width: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.folder-actions {
+  flex: 0 0 auto;
+  flex-wrap: nowrap;
+}
+
+@media (min-width: 901px) {
+  .folder-heading {
+    flex: 1 1 520px;
+    min-width: 380px;
+  }
 }
 
 .text-action {
@@ -3380,6 +3398,22 @@ html[data-theme="light"] .preview-modal .modal-body {
 @media (max-width: 900px) {
   .drive-shell {
     grid-template-columns: 1fr;
+  }
+
+  .folder-meta-row {
+    flex-wrap: wrap;
+    row-gap: 4px;
+  }
+
+  #folder-meta {
+    flex: 1 1 100%;
+    white-space: normal;
+    overflow: visible;
+    text-overflow: clip;
+  }
+
+  .folder-actions {
+    flex-wrap: wrap;
   }
 
   .sidebar {
