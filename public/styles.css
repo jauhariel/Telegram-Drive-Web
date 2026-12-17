@@ -3417,6 +3417,15 @@ html[data-theme="light"] .preview-modal .modal-body {
   }
 }
 
+@media (max-width: 640px), (hover: none) {
+  .card-actions {
+    left: 50%;
+    right: auto;
+    transform: translateX(-50%);
+    max-width: calc(100% - 8px);
+  }
+}
+
 @media (max-width: 1080px) {
   .search-box {
     max-width: none;
