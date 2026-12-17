@@ -3235,6 +3235,87 @@ html[data-theme="light"] .preview-modal .modal-body {
   }
 }
 
+@media (max-width: 640px) {
+  .folder-overview-grid {
+    grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+    gap: 10px;
+  }
+
+  .folder-overview-grid .folder-card-head {
+    position: relative;
+    flex-wrap: wrap;
+    align-items: flex-start;
+    gap: 8px;
+    padding: 11px 30px 11px 11px;
+  }
+
+  .folder-overview-grid .folder-card-icon {
+    width: 36px;
+    height: 36px;
+    border-radius: 10px;
+  }
+
+  .folder-overview-grid .folder-card-icon svg {
+    width: 18px;
+    height: 18px;
+  }
+
+  .folder-overview-grid .folder-card-title {
+    flex: 1 1 60px;
+  }
+
+  .folder-overview-grid .folder-card-name {
+    font-size: 13px;
+  }
+
+  .folder-overview-grid .folder-card-sub {
+    font-size: 10.5px;
+  }
+
+  .folder-overview-grid .folder-card-stats {
+    flex-direction: column;
+    align-items: flex-start;
+    width: 100%;
+    padding-inline-start: 0;
+    gap: 1px;
+    font-size: 10.5px;
+  }
+
+  .folder-overview-grid .folder-open-icon {
+    position: absolute;
+    top: 11px;
+    inset-inline-end: 9px;
+    margin-inline-start: 0;
+  }
+
+  .folder-overview-grid .folder-card-spinner {
+    position: absolute;
+    top: 12px;
+    inset-inline-end: 10px;
+  }
+
+  .folder-overview-grid .folder-card-foot {
+    flex-direction: column;
+    align-items: flex-start;
+    padding: 8px 11px;
+    gap: 4px;
+  }
+
+  .folder-overview-grid .folder-card-actions {
+    width: 100%;
+    gap: 8px;
+    flex-wrap: wrap;
+  }
+
+  .folder-overview-grid .folder-open-btn {
+    display: none;
+  }
+
+  .folder-overview-grid .folder-card-updated {
+    white-space: normal;
+  }
+}
+
 @media (max-width: 560px) {
   .auth-card {
     padding: 22px 18px;
