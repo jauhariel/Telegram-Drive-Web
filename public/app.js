@@ -30,6 +30,7 @@ const ICONS = {
   menu: '<path d="M4 6h16M4 12h16M4 18h16"/>',
   grid: '<rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/>',
   list: '<path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/>',
+  select: '<rect x="3" y="3" width="18" height="18" rx="2"/><path d="m8 12 3 3 5-6"/>',
   check: '<path d="M20 6 9 17l-5-5"/>',
   alert: '<path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"/><path d="M12 9v4M12 17h.01"/>',
   info: '<circle cx="12" cy="12" r="10"/><path d="M12 16v-4M12 8h.01"/>',
@@ -184,6 +185,8 @@ const state = {
   toastTimers: new Set(),
   uploadSeq: 0,
   uploadDrawerTimer: null,
+  selectionMode: false,
+  selectedFiles: new Map(),
   sessionExpired: false,
 };
 
@@ -199,7 +202,8 @@ function cacheElements() {
     'folder-filter-select', 'sync-banner', 'drop-overlay', 'drop-target-label', 'content-area', 'pagination',
     'modal-root', 'upload-drawer', 'toast-root', 'file-input', 'back-to-folders-btn',
     'file-controls', 'folder-breadcrumb', 'new-folder-inline-btn',
-    'archive-folders-btn', 'language-select', 'auth-language-select',
+    'select-btn', 'selection-bar', 'selection-count', 'select-all-btn', 'select-clear-btn',
+    'selection-download-btn', 'archive-folders-btn', 'language-select', 'auth-language-select',
   ];
   for (const id of ids) {
     els[id.replace(/-([a-z])/g, (_, c) => c.toUpperCase())] = document.getElementById(id);
@@ -1224,10 +1228,19 @@ function updateHeader() {
   els.sortOrderBtn.title = state.order === 'asc' ? t('sort.orderAsc') : t('sort.orderDesc');
   els.viewToggleBtn.innerHTML = ic(state.view === 'grid' ? 'list' : 'grid');
   els.viewToggleBtn.title = state.view === 'grid' ? t('header.viewList') : t('header.viewGrid');
+  const showFileSelection = !(overview && !hasSearch);
+  els.selectBtn.classList.toggle('hidden', !showFileSelection);
+  els.selectBtn.classList.toggle('active', state.selectionMode && showFileSelection);
+  els.selectBtn.innerHTML = ic(state.selectionMode ? 'close' : 'select');
+  const selectLabel = t(state.selectionMode ? 'select.exit' : 'select.toggle');
+  els.selectBtn.title = selectLabel;
+  els.selectBtn.setAttribute('aria-label', selectLabel);
+  els.selectBtn.setAttribute('aria-pressed', state.selectionMode ? 'true' : 'false');
   els.themeToggleBtn.innerHTML = ic(state.theme === 'light' ? 'moon' : 'sun');
   if (els.searchInput.value !== state.search && document.activeElement !== els.searchInput) {
     els.searchInput.value = state.search;
   }
+  updateSelectionUI();
 }
 
 function showSyncBanner(text, mode = 'sync') {
@@ -1665,9 +1678,9 @@ function renderContent() {
   }
 
   if (state.view === 'list') {
-    els.contentArea.innerHTML = `${folderResultsHtml}${subfoldersHtml}<div class="files-list">${state.files.map(renderListRow).join('')}</div>`;
+    els.contentArea.innerHTML = `${folderResultsHtml}${subfoldersHtml}<div class="files-list ${state.selectionMode ? 'is-selecting' : ''}">${state.files.map(renderListRow).join('')}</div>`;
   } else {
-    els.contentArea.innerHTML = `${folderResultsHtml}${subfoldersHtml}<div class="files-grid">${state.files.map(renderCard).join('')}</div>`;
+    els.contentArea.innerHTML = `${folderResultsHtml}${subfoldersHtml}<div class="files-grid ${state.selectionMode ? 'is-selecting' : ''}">${state.files.map(renderCard).join('')}</div>`;
   }
 }
 
@@ -1787,6 +1800,13 @@ function folderTag(file) {
   return `<span class="file-folder-tag">${ic('folder')} ${escapeHtml(file.folderName)}</span>`;
 }
 
+function fileSelectionControl(file, { row = false } = {}) {
+  if (!state.selectionMode) return '';
+  const selected = state.selectedFiles.has(file.key);
+  const label = escapeHtml(t('select.aria', { name: file.name }));
+  return `<label class="file-select-box ${row ? 'row-select-box' : ''} ${selected ? 'is-checked' : ''}" title="${label}"><input type="checkbox" data-select-file="${escapeHtml(file.key)}" ${selected ? 'checked' : ''} aria-label="${label}" /><span class="file-select-visual">${ic('check')}</span></label>`;
+}
+
 function renderCard(file) {
   const icon = kindIcon(file);
   const badge = file.ext || (file.isProtected ? 'ENCRYPTED' : file.kind || 'file');
@@ -1794,8 +1814,10 @@ function renderCard(file) {
     ? `<img src="${fileRawUrl(file)}" alt="" loading="lazy" decoding="async" />`
     : '';
   const safeName = escapeHtml(file.name);
+  const selected = state.selectedFiles.has(file.key);
   return `
-    <article class="file-card" data-file-key="${escapeHtml(file.key)}" tabindex="0" aria-label="${escapeHtml(t('content.previewAria', { name: file.name }))}">
+    <article class="file-card ${selected ? 'is-selected' : ''}" data-file-key="${escapeHtml(file.key)}" tabindex="0" aria-label="${escapeHtml(t('content.previewAria', { name: file.name }))}">
+      ${fileSelectionControl(file)}
       <div class="file-preview kind-${escapeHtml(file.kind || 'file')}">
         <span class="file-glyph">${ic(icon)}</span>
         ${thumb}
@@ -1820,8 +1842,10 @@ function renderCard(file) {
 function renderListRow(file) {
   const icon = kindIcon(file);
   const safeName = escapeHtml(file.name);
+  const selected = state.selectedFiles.has(file.key);
   return `
-    <div class="file-row" data-file-key="${escapeHtml(file.key)}" tabindex="0" aria-label="${escapeHtml(t('content.previewAria', { name: file.name }))}">
+    <div class="file-row ${selected ? 'is-selected' : ''}" data-file-key="${escapeHtml(file.key)}" tabindex="0" aria-label="${escapeHtml(t('content.previewAria', { name: file.name }))}">
+      ${fileSelectionControl(file, { row: true })}
       <div class="row-icon kind-${escapeHtml(file.kind || 'file')}">${ic(icon)}</div>
       <div class="row-main">
         <div class="row-name" title="${safeName}">${safeName}</div>
@@ -1886,6 +1910,82 @@ function downloadFile(file) {
   document.body.appendChild(anchor);
   anchor.click();
   anchor.remove();
+}
+
+function selectionEntry(file) {
+  return { key: file.key, folderId: file.folderId, id: file.id, name: file.name };
+}
+
+function updateSelectionUI() {
+  if (!els.selectionBar) return;
+  const overviewMode = state.activeFolderId === OVERVIEW_ID && !state.search.trim();
+  const active = state.selectionMode && !overviewMode;
+  els.selectionBar.classList.toggle('hidden', !active);
+  if (!active) return;
+  const count = state.selectedFiles.size;
+  els.selectionCount.textContent = t('select.count', { count });
+  els.selectClearBtn.classList.toggle('hidden', count === 0);
+  els.selectionDownloadBtn.disabled = count === 0;
+  els.selectionDownloadBtn.innerHTML = `${ic('download')} <span>${escapeHtml(t('select.download', { count }))}</span>`;
+}
+
+function clearSelectionState() {
+  state.selectionMode = false;
+  state.selectedFiles.clear();
+}
+
+function exitSelectionMode({ render = true } = {}) {
+  clearSelectionState();
+  updateHeader();
+  updateSelectionUI();
+  if (render) renderContent();
+}
+
+function syncSelectionClasses(item, checked) {
+  if (!item) return;
+  item.classList.toggle('is-selected', checked);
+  const box = item.querySelector('.file-select-box');
+  if (box) box.classList.toggle('is-checked', checked);
+  const input = item.querySelector('input[data-select-file]');
+  if (input) input.checked = checked;
+}
+
+function toggleFileSelection(file, item) {
+  if (!file) return;
+  const checked = !state.selectedFiles.has(file.key);
+  if (checked) state.selectedFiles.set(file.key, selectionEntry(file));
+  else state.selectedFiles.delete(file.key);
+  syncSelectionClasses(item, checked);
+  updateSelectionUI();
+}
+
+function downloadSelectedArchive() {
+  const items = [...state.selectedFiles.values()].map(({ folderId, id }) => ({ folderId, id }));
+  if (!items.length) return;
+  let frame = document.getElementById('archive-download-frame');
+  if (!frame) {
+    frame = document.createElement('iframe');
+    frame.id = 'archive-download-frame';
+    frame.name = 'archive-download-frame';
+    frame.hidden = true;
+    frame.style.display = 'none';
+    document.body.appendChild(frame);
+  }
+  const form = document.createElement('form');
+  form.method = 'POST';
+  form.action = '/api/downloads/archive';
+  form.target = frame.name;
+  form.style.display = 'none';
+  const input = document.createElement('input');
+  input.type = 'hidden';
+  input.name = 'items';
+  input.value = JSON.stringify(items);
+  form.appendChild(input);
+  document.body.appendChild(form);
+  form.submit();
+  form.remove();
+  toast(t('select.toast', { count: items.length }), 'info');
+  exitSelectionMode();
 }
 
 function handleFileAction(action, file) {
@@ -2611,6 +2711,7 @@ function openDeleteFolderModal() {
     onConfirm: async () => {
       await api(`/api/folders/${encodeURIComponent(folder.id)}`, { method: 'DELETE' });
       toast(t('deleteFolder.success', { name: folder.name }), 'success');
+      clearSelectionState();
       state.activeFolderId = parent ? parent.id : OVERVIEW_ID;
       state.search = '';
       els.searchInput.value = '';
@@ -2952,6 +3053,7 @@ function openFolder(folderId, { closeMobile = true } = {}) {
     if (expanded) saveCollapsedFolders();
   }
   state.activeFolderId = id;
+  clearSelectionState();
   state.page = 1;
   state.search = '';
   state.activeSync = null;
@@ -3123,6 +3225,7 @@ function bindEvents() {
   els.searchInput.addEventListener('input', () => {
     // Capture the query immediately so an unrelated header refresh while the
     // debounce timer is pending cannot reset the field back to the old query.
+    if (state.selectionMode) exitSelectionMode({ render: false });
     state.search = els.searchInput.value.trim();
     state.page = 1;
     if (searchTimer) clearTimeout(searchTimer);
@@ -3133,11 +3236,13 @@ function bindEvents() {
   els.searchInput.addEventListener('keydown', (event) => {
     if (event.key === 'Enter') {
       event.preventDefault();
+      if (state.selectionMode) exitSelectionMode({ render: false });
       if (searchTimer) clearTimeout(searchTimer);
       state.search = els.searchInput.value.trim();
       state.page = 1;
       loadFiles();
     } else if (event.key === 'Escape') {
+      if (state.selectionMode) exitSelectionMode({ render: false });
       els.searchInput.value = '';
       state.search = '';
       state.page = 1;
@@ -3146,6 +3251,7 @@ function bindEvents() {
   });
 
   els.searchScopeBtn.addEventListener('click', () => {
+    if (state.selectionMode) exitSelectionMode({ render: false });
     state.searchScope = state.searchScope === 'all' ? 'folder' : 'all';
     saveLocal('search_scope', state.searchScope);
     updateHeader();
@@ -3154,6 +3260,36 @@ function bindEvents() {
       loadFiles();
     }
   });
+
+  els.selectBtn.addEventListener('click', () => {
+    if (state.selectionMode) {
+      exitSelectionMode();
+      return;
+    }
+    state.selectionMode = true;
+    state.selectedFiles.clear();
+    updateHeader();
+    updateSelectionUI();
+    renderContent();
+  });
+
+  els.selectAllBtn.addEventListener('click', () => {
+    if (!state.selectionMode) return;
+    for (const file of state.files) {
+      if (file?.key) state.selectedFiles.set(file.key, selectionEntry(file));
+    }
+    renderContent();
+    updateSelectionUI();
+  });
+
+  els.selectClearBtn.addEventListener('click', () => {
+    if (!state.selectionMode) return;
+    state.selectedFiles.clear();
+    renderContent();
+    updateSelectionUI();
+  });
+
+  els.selectionDownloadBtn.addEventListener('click', downloadSelectedArchive);
 
   els.folderFilterSelect.addEventListener('change', () => {
     state.folderFilter = els.folderFilterSelect.value;
@@ -3201,6 +3337,10 @@ function bindEvents() {
   });
 
   els.contentArea.addEventListener('click', (event) => {
+    if (event.target.closest('.file-select-box')) {
+      event.stopPropagation();
+      return;
+    }
     if (event.target.closest('[data-reset-folder-filter]')) {
       state.folderFilter = 'all';
       saveLocal('folder_filter', state.folderFilter);
@@ -3242,10 +3382,24 @@ function bindEvents() {
       if (actionEl) {
         event.stopPropagation();
         handleFileAction(actionEl.dataset.action, file);
+      } else if (file && state.selectionMode) {
+        toggleFileSelection(file, item);
       } else if (file) {
         openPreview(file);
       }
     }
+  });
+
+  els.contentArea.addEventListener('change', (event) => {
+    const input = event.target.closest('input[data-select-file]');
+    if (!input) return;
+    const item = input.closest('[data-file-key]');
+    const file = state.fileMap.get(input.dataset.selectFile);
+    if (!file) return;
+    if (input.checked) state.selectedFiles.set(file.key, selectionEntry(file));
+    else state.selectedFiles.delete(file.key);
+    syncSelectionClasses(item, input.checked);
+    updateSelectionUI();
   });
 
   els.contentArea.addEventListener('keydown', (event) => {
@@ -3255,7 +3409,9 @@ function bindEvents() {
     if (!item) return;
     event.preventDefault();
     const file = state.fileMap.get(item.dataset.fileKey);
-    if (file) openPreview(file);
+    if (!file) return;
+    if (state.selectionMode) toggleFileSelection(file, item);
+    else openPreview(file);
   });
 
   els.contentArea.addEventListener(
@@ -3282,6 +3438,10 @@ function bindEvents() {
       }
       if (!els.modalRoot.classList.contains('hidden')) {
         closeModal();
+        return;
+      }
+      if (state.selectionMode) {
+        exitSelectionMode();
         return;
       }
       if (els.sidebar.classList.contains('open')) closeSidebar();

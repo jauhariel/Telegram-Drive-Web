@@ -55,6 +55,42 @@ async function waitForHealth(baseUrl, child, timeoutMs = 12_000) {
   throw new Error(`Server did not become ready: ${lastError?.message || 'timeout'}`);
 }
 
+function readZipEntries(buffer) {
+  let eocd = -1;
+  for (let index = buffer.length - 22; index >= 0; index -= 1) {
+    if (buffer.readUInt32LE(index) === 0x06054b50) {
+      eocd = index;
+      break;
+    }
+  }
+  assert.ok(eocd >= 0, 'ZIP end-of-central-directory record not found');
+  const count = buffer.readUInt16LE(eocd + 10);
+  let pointer = buffer.readUInt32LE(eocd + 16);
+  const entries = [];
+  for (let index = 0; index < count; index += 1) {
+    assert.equal(buffer.readUInt32LE(pointer), 0x02014b50, 'invalid ZIP central directory signature');
+    const method = buffer.readUInt16LE(pointer + 10);
+    const crc = buffer.readUInt32LE(pointer + 16);
+    const compressedSize = buffer.readUInt32LE(pointer + 20);
+    const uncompressedSize = buffer.readUInt32LE(pointer + 24);
+    const nameLength = buffer.readUInt16LE(pointer + 28);
+    const extraLength = buffer.readUInt16LE(pointer + 30);
+    const commentLength = buffer.readUInt16LE(pointer + 32);
+    const localOffset = buffer.readUInt32LE(pointer + 42);
+    const name = buffer
+      .subarray(pointer + 46, pointer + 46 + nameLength)
+      .toString('utf8');
+    assert.equal(buffer.readUInt32LE(localOffset), 0x04034b50, 'invalid ZIP local header signature');
+    const localNameLength = buffer.readUInt16LE(localOffset + 26);
+    const localExtraLength = buffer.readUInt16LE(localOffset + 28);
+    const dataStart = localOffset + 30 + localNameLength + localExtraLength;
+    const data = buffer.subarray(dataStart, dataStart + compressedSize);
+    entries.push({ name, method, crc, compressedSize, uncompressedSize, data });
+    pointer += 46 + nameLength + extraLength + commentLength;
+  }
+  return entries;
+}
+
 function startServer({ port, dataDir, extraEnv = {} }) {
   const child = spawn(process.execPath, [serverEntry], {
     cwd: webRoot,
@@ -296,6 +332,36 @@ async function runJourney(baseUrl) {
   response = await session.request('/api/files/1001/102/raw', { headers: { Range: 'bytes=99999-' } });
   assert.equal(response.status, 416);
   pass('out-of-range preview returns 416');
+
+  const archiveItems = encodeURIComponent(
+    JSON.stringify([
+      { folderId: '1001', id: 102 },
+      { folderId: '1001', id: 101 },
+    ]),
+  );
+  response = await session.request('/api/downloads/archive', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+    body: `items=${archiveItems}`,
+  });
+  assert.equal(response.status, 200);
+  assert.equal(response.headers.get('content-type'), 'application/zip');
+  assert.match(response.headers.get('content-disposition') || '', /^attachment;.*\.zip/i);
+  assert.equal(response.headers.get('cache-control'), 'private, no-store');
+  const zipEntries = readZipEntries(Buffer.from(await response.arrayBuffer()));
+  assert.deepEqual(
+    zipEntries.map((entry) => entry.name),
+    ['Invoice-2026-06.pdf', 'Rencana-Perjalanan.md'],
+  );
+  assert.ok(zipEntries.every((entry) => entry.method === 0 && entry.crc !== 0));
+  assert.equal(zipEntries[0].data.subarray(0, 8).toString('ascii'), '%PDF-1.4');
+  assert.match(zipEntries[1].data.toString('utf8'), /Rencana Perjalanan/);
+  await session.expectJson('/api/downloads/archive', 400, { method: 'POST', body: { items: [] } });
+  await session.expectJson('/api/downloads/archive', 404, {
+    method: 'POST',
+    body: { items: [{ folderId: '1001', id: 999999 }] },
+  });
+  pass('multi-file ZIP downloads stream valid archives and validate selections');
 
   let sharePayload = await session.expectJson('/api/files/1001/102/share', 201, {
     method: 'POST',

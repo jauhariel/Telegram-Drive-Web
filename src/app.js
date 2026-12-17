@@ -36,6 +36,7 @@ import {
   updateUploadProgress,
   getUploadProgress,
 } from './upload-progress.js';
+import { ZipStreamWriter } from './zip.js';
 
 function asyncHandler(handler) {
   return (req, res, next) => {
@@ -398,6 +399,7 @@ export function createApp({
   });
 
   app.use(express.json({ limit: '128kb' }));
+  app.use(express.urlencoded({ extended: false, limit: '128kb' }));
   app.use('/api', sameOriginGuard);
 
   app.get('/api/health', (req, res) => {
@@ -995,6 +997,131 @@ export function createApp({
 
   app.get('/api/files/:folderId/:messageId/download', sendFile(true));
   app.get('/api/files/:folderId/:messageId/raw', sendFile(false));
+
+  app.post(
+    '/api/downloads/archive',
+    asyncHandler(async (req, res) => {
+      let rawItems = req.body?.items;
+      if (typeof rawItems === 'string') {
+        try {
+          rawItems = JSON.parse(rawItems);
+        } catch {
+          rawItems = null;
+        }
+      }
+      if (!Array.isArray(rawItems) || rawItems.length === 0) {
+        throw new HttpError(400, 'ARCHIVE_EMPTY', 'Choose at least one file to download.');
+      }
+      if (rawItems.length > 200) {
+        throw new HttpError(400, 'ARCHIVE_TOO_LARGE', 'Select at most 200 files per ZIP archive.');
+      }
+      const seen = new Set();
+      const entries = [];
+      for (const item of rawItems) {
+        const folderId = String(item?.folderId ?? '');
+        const messageId = Number(item?.id ?? item?.messageId);
+        if (!folderId || !Number.isInteger(messageId) || messageId < 0) {
+          throw new HttpError(400, 'ARCHIVE_INVALID_ITEM', 'One of the selected files is invalid.');
+        }
+        const key = `${folderId}:${messageId}`;
+        if (seen.has(key)) continue;
+        seen.add(key);
+        const folder = store.getFolder(folderId);
+        if (!folder || !folder.available) {
+          throw new HttpError(404, 'FOLDER_NOT_FOUND', 'Folder not found.');
+        }
+        const file = store.getFile(folderId, messageId);
+        if (!file) {
+          throw new HttpError(404, 'FILE_NOT_FOUND', 'File not found in the directory index.');
+        }
+        entries.push({ folder, file });
+      }
+      if (!entries.length) {
+        throw new HttpError(400, 'ARCHIVE_EMPTY', 'Choose at least one file to download.');
+      }
+
+      const folderNames = new Set(entries.map((entry) => entry.folder.name));
+      const baseName = folderNames.size === 1 ? entries[0].folder.name : 'Telegram Drive';
+      const stamp = new Date().toISOString().slice(0, 16).replace(/[:T]/g, '-');
+      const safeBase =
+        String(baseName || 'Telegram Drive')
+          .replace(/[\\/:*?"<>|\u0000-\u001f]/g, '_')
+          .trim()
+          .slice(0, 80) || 'Telegram Drive';
+      const filename = `${safeBase} - ${stamp}.zip`;
+
+      const controller = new AbortController();
+      const onClose = () => {
+        if (!res.writableEnded) controller.abort();
+      };
+      const onAborted = () => controller.abort();
+      res.on('close', onClose);
+      req.on('aborted', onAborted);
+
+      res.status(200);
+      res.setHeader('Content-Type', 'application/zip');
+      res.setHeader('Content-Disposition', contentDisposition('attachment', filename));
+      res.setHeader('Cache-Control', 'private, no-store');
+
+      const waitForDrain = () =>
+        new Promise((resolve) => {
+          if (controller.signal.aborted || res.destroyed) {
+            resolve();
+            return;
+          }
+          const done = () => {
+            res.off('drain', done);
+            res.off('close', done);
+            controller.signal.removeEventListener('abort', done);
+            resolve();
+          };
+          res.once('drain', done);
+          res.once('close', done);
+          controller.signal.addEventListener('abort', done, { once: true });
+        });
+      const zip = new ZipStreamWriter(async (chunk) => {
+        if (controller.signal.aborted || res.destroyed) throw new Error('ARCHIVE_ABORTED');
+        if (!res.write(chunk)) await waitForDrain();
+        if (controller.signal.aborted || res.destroyed) throw new Error('ARCHIVE_ABORTED');
+      });
+
+      try {
+        for (const { folder, file } of entries) {
+          if (controller.signal.aborted || res.destroyed) break;
+          const createdAt = file.createdAt ? new Date(file.createdAt) : new Date();
+          const source = (async function* () {
+            const iterator = provider
+              .downloadStream(folder, Number(file.id), { signal: controller.signal })
+              [Symbol.asyncIterator]();
+            try {
+              while (true) {
+                if (controller.signal.aborted) break;
+                const step = await iterator.next();
+                if (step.done) break;
+                yield step.value;
+              }
+            } finally {
+              try {
+                await iterator.return?.();
+              } catch {
+                // Closing the download iterator is best effort.
+              }
+            }
+          })();
+          await zip.addStream(file.name, source, { date: createdAt });
+        }
+        if (!controller.signal.aborted && !res.destroyed) await zip.finish();
+        if (!res.writableEnded && !res.destroyed) res.end();
+      } catch (error) {
+        if (controller.signal.aborted || res.destroyed) return;
+        if (!res.headersSent) throw error;
+        res.destroy(error);
+      } finally {
+        res.off('close', onClose);
+        req.off('aborted', onAborted);
+      }
+    }),
+  );
 
   app.use('/api', (req, res) => {
     res.status(404).json({ error: 'API route not found', code: 'NOT_FOUND' });

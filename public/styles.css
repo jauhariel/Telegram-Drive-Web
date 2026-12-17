@@ -1097,6 +1097,12 @@ svg {
   animation: spin 0.9s linear infinite;
 }
 
+.icon-btn.active {
+  color: var(--accent);
+  border-color: rgba(56, 189, 248, 0.3);
+  background: var(--accent-soft);
+}
+
 .primary-btn {
   min-height: 38px;
   height: 38px;
@@ -1137,6 +1143,46 @@ svg {
   flex: 0 0 auto;
 }
 
+.selection-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+  margin: 12px 24px 0;
+  padding: 9px 12px;
+  border-radius: 12px;
+  border: 1px solid rgba(56, 189, 248, 0.24);
+  background: var(--accent-soft);
+  color: var(--text);
+  font-size: 12.5px;
+}
+
+.selection-bar #selection-count {
+  font-weight: 600;
+}
+
+.selection-actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.selection-bar .secondary-btn,
+.selection-bar .primary-btn {
+  min-height: 32px;
+  height: 32px;
+  padding: 0 10px;
+  font-size: 12px;
+  border-radius: 9px;
+}
+
+.selection-bar .primary-btn:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
 /* Content area */
 .content-area {
   flex: 1;
@@ -1157,6 +1203,83 @@ svg {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
   gap: 16px;
+}
+
+.file-select-box {
+  position: absolute;
+  top: 8px;
+  inset-inline-start: 8px;
+  z-index: 4;
+  width: 22px;
+  height: 22px;
+  border-radius: 7px;
+  border: 1.5px solid var(--border-strong);
+  background: rgba(7, 12, 23, 0.72);
+  color: var(--accent-contrast);
+  backdrop-filter: blur(4px);
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+  transition: background 0.15s, border-color 0.15s, transform 0.15s;
+}
+
+.file-select-box input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+
+.file-select-visual {
+  width: 100%;
+  height: 100%;
+  display: grid;
+  place-items: center;
+  pointer-events: none;
+}
+
+.file-select-visual svg {
+  width: 13px;
+  height: 13px;
+  opacity: 0;
+  transition: opacity 0.15s;
+}
+
+.file-select-box.is-checked {
+  background: var(--accent);
+  border-color: var(--accent);
+}
+
+.file-select-box.is-checked .file-select-visual svg {
+  opacity: 1;
+}
+
+.file-select-box:focus-within {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.file-select-box.row-select-box {
+  position: relative;
+  top: auto;
+  inset-inline-start: auto;
+  width: 20px;
+  height: 20px;
+  border-radius: 6px;
+  background: var(--surface-2);
+  backdrop-filter: none;
+}
+
+.file-card.is-selected {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 2px var(--accent-soft);
+}
+
+.file-row.is-selected {
+  background: var(--accent-soft);
 }
 
 .file-card {
@@ -1421,6 +1544,10 @@ svg {
   cursor: pointer;
   outline: none;
   transition: background 0.15s;
+}
+
+.files-list.is-selecting .file-row {
+  grid-template-columns: 22px 38px minmax(0, 1fr) 86px 108px auto;
 }
 
 .file-row:last-child {
@@ -3244,6 +3371,15 @@ html[data-theme="light"] .preview-modal .modal-body {
     grid-template-columns: 34px minmax(0, 1fr) auto;
     gap: 10px;
     padding: 9px 10px;
+  }
+
+  .files-list.is-selecting .file-row {
+    grid-template-columns: 22px 34px minmax(0, 1fr) auto;
+  }
+
+  .sync-banner,
+  .selection-bar {
+    margin: 10px 14px 0;
   }
 
   .row-size,

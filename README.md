@@ -59,6 +59,9 @@ desktop app to stay open.
 - File downloads with `Range` support (including video/audio seeking), single/multiple file
   uploads (drag & drop) with accurate two-phase progress (upload to the VPS, then upload to
   Telegram), rename, delete files, create folders (private `[TD]` channels), and delete folders.
+- **Multi-select ZIP downloads**: enter selection mode, pick files in a folder or search results,
+  and download them together as a streaming ZIP archive (up to 200 files). Files are streamed
+  sequentially from Telegram so the archive stays within Telegram's concurrent download limits.
 - **Share files (share links)**: create a public `/s/<token>` link for a single file, with optional
   **password** and **expiry** (never, 1 hour, 24 hours, 7 days, 30 days). Links can be copied,
   opened, listed, and revoked at any time. The public page can preview/download the file without
