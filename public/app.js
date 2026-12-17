@@ -985,21 +985,20 @@ function folderTreeOptions(selectedId = '', { includeRoot = true, excludeIds = n
   const options = includeRoot
     ? [`<option value="" ${!selectedId ? 'selected' : ''}>${escapeHtml(t('newFolder.rootOption'))}</option>`]
     : [];
-  const walk = (parentKey, depth, seen) => {
+  const walk = (parentKey, seen) => {
     for (const folder of children.get(parentKey) || []) {
       if (seen.has(folder.id)) continue;
       seen.add(folder.id);
-      const hidden = excludeIds.has(folder.id);
-      if (!hidden) {
-        const prefix = depth > 0 ? `${'— '.repeat(depth)}` : '';
+      if (!excludeIds.has(folder.id)) {
+        const path = folderPathLabel(folder);
         options.push(
-          `<option value="${escapeHtml(folder.id)}" ${folder.id === selectedId ? 'selected' : ''}>${escapeHtml(prefix + folder.name)}</option>`,
+          `<option value="${escapeHtml(folder.id)}" title="${escapeHtml(path)}" ${folder.id === selectedId ? 'selected' : ''}>${escapeHtml(path)}</option>`,
         );
       }
-      walk(folder.id, hidden ? depth : depth + 1, seen);
+      walk(folder.id, seen);
     }
   };
-  walk('__root__', 0, new Set());
+  walk('__root__', new Set());
   return options.join('');
 }
 
@@ -2700,13 +2699,101 @@ function openRenameFolderModal() {
   });
 }
 
+function movePickerEntries({ includeRoot = false, excludeIds = new Set() } = {}) {
+  const folders = state.folders;
+  const known = new Set(folders.map((folder) => folder.id));
+  const children = new Map();
+  for (const folder of folders) {
+    const parentKey =
+      folder.parentId && known.has(folder.parentId) ? folder.parentId : '__root__';
+    if (!children.has(parentKey)) children.set(parentKey, []);
+    children.get(parentKey).push(folder);
+  }
+  const entries = [];
+  if (includeRoot) {
+    entries.push({
+      id: '',
+      name: t('newFolder.rootOption'),
+      path: t('newFolder.subtitleRoot'),
+      hue: 205,
+      icon: 'grid',
+    });
+  }
+  const walk = (parentKey, seen) => {
+    for (const folder of children.get(parentKey) || []) {
+      if (seen.has(folder.id)) continue;
+      seen.add(folder.id);
+      if (!excludeIds.has(folder.id)) {
+        const path = folderPathLabel(folder);
+        entries.push({
+          id: folder.id,
+          name: folder.name,
+          path: path !== folder.name ? path : '',
+          hue: folderHue(folder),
+          icon: folder.kind === 'home' ? 'home' : 'folder',
+        });
+      }
+      walk(folder.id, seen);
+    }
+  };
+  walk('__root__', new Set());
+  return entries;
+}
+
+function movePickerHtml(entries, selectedId) {
+  if (!entries.length) {
+    return `<div class="move-picker-empty">${escapeHtml(t('move.noDestination'))}</div>`;
+  }
+  const cards = entries
+    .map((entry) => {
+      const selected = entry.id === selectedId;
+      return `
+        <button type="button" class="move-picker-card ${selected ? 'is-selected' : ''}" data-move-target="${escapeHtml(entry.id)}" role="option" aria-selected="${selected ? 'true' : 'false'}" title="${escapeHtml(entry.path || entry.name)}">
+          <span class="folder-icon" style="--hue:${entry.hue}">${ic(entry.icon)}</span>
+          <span class="move-picker-info">
+            <span class="move-picker-name">${escapeHtml(entry.name)}</span>
+            ${entry.path ? `<span class="move-picker-path">${escapeHtml(entry.path)}</span>` : ''}
+          </span>
+          <span class="move-picker-check" aria-hidden="true">${ic('check')}</span>
+        </button>
+      `;
+    })
+    .join('');
+  return `<div class="move-picker-grid" id="move-picker-grid" role="listbox" aria-label="${escapeHtml(t('newFolder.locationLabel'))}">${cards}</div>`;
+}
+
+function bindMovePicker(initialSelectedId, onSelect) {
+  let selectedId = initialSelectedId;
+  const picker = $('#move-picker-grid');
+  picker?.addEventListener('click', (event) => {
+    const card = event.target.closest('[data-move-target]');
+    if (!card) return;
+    selectedId = card.dataset.moveTarget;
+    $$('.move-picker-card', picker).forEach((item) => {
+      const active = item.dataset.moveTarget === selectedId;
+      item.classList.toggle('is-selected', active);
+      item.setAttribute('aria-selected', active ? 'true' : 'false');
+    });
+    clearModalError();
+    onSelect?.(selectedId);
+  });
+  const focusTarget =
+    picker?.querySelector('.move-picker-card.is-selected') ||
+    picker?.querySelector('.move-picker-card');
+  focusTarget?.focus();
+  return {
+    getSelectedId: () => selectedId,
+  };
+}
+
 function openMoveFolderModal() {
   const folder = activeFolder();
   if (!folder || folder.kind === 'home') return;
   const selectedParent = folder.parentId && folder.parentId !== OVERVIEW_ID ? folder.parentId : '';
   const excluded = folderDescendantIds(folder.id);
+  const entries = movePickerEntries({ includeRoot: true, excludeIds: excluded });
   openModalContainer(`
-    <div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="modal-title">
+    <div class="modal-card move-modal" role="dialog" aria-modal="true" aria-labelledby="modal-title">
       <div class="modal-head">
         <div class="modal-icon">${ic('move')}</div>
         <div class="modal-title-wrap">
@@ -2719,8 +2806,8 @@ function openMoveFolderModal() {
         <div class="modal-body">
           <div class="form-stack">
             <div class="form-field">
-              <label for="move-folder-parent">${escapeHtml(t('newFolder.locationLabel'))}</label>
-              <select id="move-folder-parent" class="select">${folderTreeOptions(selectedParent, { excludeIds: excluded })}</select>
+              <label>${escapeHtml(t('newFolder.locationLabel'))}</label>
+              ${movePickerHtml(entries, selectedParent)}
             </div>
             <div id="modal-error" class="form-error hidden"></div>
           </div>
@@ -2732,11 +2819,11 @@ function openMoveFolderModal() {
       </form>
     </div>
   `);
-  $('#move-folder-parent')?.focus();
+  const picker = bindMovePicker(selectedParent);
   $('#move-folder-form')?.addEventListener('submit', async (event) => {
     event.preventDefault();
     clearModalError();
-    const parentId = $('#move-folder-parent').value || null;
+    const parentId = picker.getSelectedId() || null;
     const button = $('#move-folder-submit');
     const original = button.innerHTML;
     button.disabled = true;
@@ -2760,12 +2847,12 @@ function openMoveFolderModal() {
 
 function openMoveFileModal(file) {
   if (!file) return;
-  const options = folderTreeOptions('', {
+  const entries = movePickerEntries({
     includeRoot: false,
     excludeIds: new Set([file.folderId]),
   });
   openModalContainer(`
-    <div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="modal-title">
+    <div class="modal-card move-modal" role="dialog" aria-modal="true" aria-labelledby="modal-title">
       <div class="modal-head">
         <div class="modal-icon">${ic('move')}</div>
         <div class="modal-title-wrap">
@@ -2778,27 +2865,28 @@ function openMoveFileModal(file) {
         <div class="modal-body">
           <div class="form-stack">
             <div class="form-field">
-              <label for="move-file-destination">${escapeHtml(t('newFolder.locationLabel'))}</label>
-              <select id="move-file-destination" class="select">
-                <option value="" selected>${escapeHtml(t('move.selectFolder'))}</option>
-                ${options}
-              </select>
+              <label>${escapeHtml(t('newFolder.locationLabel'))}</label>
+              ${movePickerHtml(entries, null)}
             </div>
             <div id="modal-error" class="form-error hidden"></div>
           </div>
         </div>
         <div class="modal-actions">
           <button class="secondary-btn" type="button" data-modal-close>${escapeHtml(t('action.cancel'))}</button>
-          <button class="primary-btn" type="submit" id="move-file-submit">${ic('move')} ${escapeHtml(t('action.move'))}</button>
+          <button class="primary-btn" type="submit" id="move-file-submit" ${entries.length ? '' : 'disabled'}>${ic('move')} ${escapeHtml(t('action.move'))}</button>
         </div>
       </form>
     </div>
   `);
-  $('#move-file-destination')?.focus();
+  const submit = $('#move-file-submit');
+  const picker = bindMovePicker(null, (selectedId) => {
+    if (submit) submit.disabled = selectedId === null;
+  });
+  if (submit) submit.disabled = true;
   $('#move-file-form')?.addEventListener('submit', async (event) => {
     event.preventDefault();
     clearModalError();
-    const destinationFolderId = $('#move-file-destination').value;
+    const destinationFolderId = picker.getSelectedId();
     if (!destinationFolderId) {
       showModalError(t('move.errSelect'));
       return;
