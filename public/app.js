@@ -1826,18 +1826,18 @@ function renderCard(file) {
         ${thumb}
         <span class="file-ext-badge">${escapeHtml(String(badge).slice(0, 10).toUpperCase())}</span>
         ${file.isProtected ? `<span class="protected-badge" title="${escapeHtml(t('content.protectedTitle'))}">${ic('lock')}</span>` : ''}
-        <div class="card-actions">
-          <button class="icon-chip" type="button" data-action="share" title="${escapeHtml(t('action.share'))}" aria-label="${escapeHtml(t('action.share'))} ${safeName}">${ic('share')}</button>
-          <button class="icon-chip" type="button" data-action="download" title="${escapeHtml(t('action.download'))}" aria-label="${escapeHtml(t('action.download'))} ${safeName}">${ic('download')}</button>
-          <button class="icon-chip" type="button" data-action="move" title="${escapeHtml(t('action.move'))}" aria-label="${escapeHtml(t('action.move'))} ${safeName}">${ic('move')}</button>
-          <button class="icon-chip" type="button" data-action="rename" title="${escapeHtml(t('action.rename'))}" aria-label="${escapeHtml(t('action.rename'))} ${safeName}">${ic('edit')}</button>
-          <button class="icon-chip danger" type="button" data-action="delete" title="${escapeHtml(t('action.delete'))}" aria-label="${escapeHtml(t('action.delete'))} ${safeName}">${ic('trash')}</button>
-        </div>
       </div>
       <div class="file-info">
         <div class="file-name" title="${safeName}">${safeName}</div>
         <div class="file-sub">${formatBytes(file.size)} <span>·</span> ${formatDate(file.createdAt)}</div>
         ${folderTag(file)}
+      </div>
+      <div class="card-actions">
+        <button class="icon-chip" type="button" data-action="share" title="${escapeHtml(t('action.share'))}" aria-label="${escapeHtml(t('action.share'))} ${safeName}">${ic('share')}</button>
+        <button class="icon-chip" type="button" data-action="download" title="${escapeHtml(t('action.download'))}" aria-label="${escapeHtml(t('action.download'))} ${safeName}">${ic('download')}</button>
+        <button class="icon-chip" type="button" data-action="move" title="${escapeHtml(t('action.move'))}" aria-label="${escapeHtml(t('action.move'))} ${safeName}">${ic('move')}</button>
+        <button class="icon-chip" type="button" data-action="rename" title="${escapeHtml(t('action.rename'))}" aria-label="${escapeHtml(t('action.rename'))} ${safeName}">${ic('edit')}</button>
+        <button class="icon-chip danger" type="button" data-action="delete" title="${escapeHtml(t('action.delete'))}" aria-label="${escapeHtml(t('action.delete'))} ${safeName}">${ic('trash')}</button>
       </div>
     </article>
   `;
