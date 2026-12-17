@@ -31,6 +31,7 @@ const ICONS = {
   grid: '<rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/>',
   list: '<path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/>',
   select: '<rect x="3" y="3" width="18" height="18" rx="2"/><path d="m8 12 3 3 5-6"/>',
+  move: '<path d="M12 3v18M3 12h18"/><path d="m9 6 3-3 3 3M9 18l3 3 3-3M6 9l-3 3 3 3M18 9l3 3-3 3"/>',
   check: '<path d="M20 6 9 17l-5-5"/>',
   alert: '<path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"/><path d="M12 9v4M12 17h.01"/>',
   info: '<circle cx="12" cy="12" r="10"/><path d="M12 16v-4M12 8h.01"/>',
@@ -200,7 +201,7 @@ function cacheElements() {
     'boot-screen', 'auth-screen', 'auth-content', 'drive-shell', 'sidebar', 'sidebar-overlay',
     'sidebar-close-btn', 'menu-btn', 'new-folder-btn', 'folder-nav', 'sidebar-stats', 'account-box',
     'sync-all-btn', 'backup-btn', 'theme-toggle-btn', 'disconnect-telegram-btn', 'logout-btn', 'folder-title',
-    'folder-meta', 'demo-badge', 'delete-folder-btn', 'rename-folder-btn', 'search-input', 'search-scope-btn',
+    'folder-meta', 'demo-badge', 'delete-folder-btn', 'rename-folder-btn', 'move-folder-btn', 'search-input', 'search-scope-btn',
     'sort-select', 'sort-order-btn', 'view-toggle-btn', 'refresh-btn', 'upload-btn',
     'folder-filter-select', 'sync-banner', 'drop-overlay', 'drop-target-label', 'content-area', 'pagination',
     'modal-root', 'upload-drawer', 'toast-root', 'file-input', 'back-to-folders-btn',
@@ -971,7 +972,7 @@ function searchFolderMatches() {
     .sort((a, b) => String(a.name || '').localeCompare(String(b.name || ''), getLanguage()));
 }
 
-function folderTreeOptions(selectedId = '') {
+function folderTreeOptions(selectedId = '', { includeRoot = true, excludeIds = new Set() } = {}) {
   const folders = state.folders;
   const children = new Map();
   const known = new Set(folders.map((folder) => folder.id));
@@ -981,10 +982,12 @@ function folderTreeOptions(selectedId = '') {
     if (!children.has(parentKey)) children.set(parentKey, []);
     children.get(parentKey).push(folder);
   }
-  const options = [`<option value="" ${!selectedId ? 'selected' : ''}>${escapeHtml(t('newFolder.rootOption'))}</option>`];
+  const options = includeRoot
+    ? [`<option value="" ${!selectedId ? 'selected' : ''}>${escapeHtml(t('newFolder.rootOption'))}</option>`]
+    : [];
   const walk = (parentKey, depth, seen) => {
     for (const folder of children.get(parentKey) || []) {
-      if (seen.has(folder.id)) continue;
+      if (seen.has(folder.id) || excludeIds.has(folder.id)) continue;
       seen.add(folder.id);
       const prefix = depth > 0 ? `${'— '.repeat(depth)}` : '';
       options.push(
@@ -995,6 +998,20 @@ function folderTreeOptions(selectedId = '') {
   };
   walk('__root__', 0, new Set());
   return options.join('');
+}
+
+function folderDescendantIds(folderId) {
+  const ids = new Set([String(folderId)]);
+  const stack = [String(folderId)];
+  while (stack.length) {
+    const current = stack.pop();
+    for (const child of directSubfolders(current)) {
+      if (ids.has(child.id)) continue;
+      ids.add(child.id);
+      stack.push(child.id);
+    }
+  }
+  return ids;
 }
 
 function folderHue(folder) {
@@ -1184,6 +1201,7 @@ function updateHeader() {
   const canManageFolder = !overview && folder && folder.kind !== 'home' && !hasSearch;
   els.deleteFolderBtn.classList.toggle('hidden', !canManageFolder);
   els.renameFolderBtn.classList.toggle('hidden', !canManageFolder);
+  els.moveFolderBtn.classList.toggle('hidden', !canManageFolder);
   const parent = parentFolderOf(folder);
   const backLabel = overview ? t('overview.title') : parent?.name || t('overview.title');
   els.backToFoldersBtn.innerHTML = `${ic('chevronLeft')} ${escapeHtml(backLabel)}`;
@@ -1829,6 +1847,7 @@ function renderCard(file) {
         <div class="card-actions">
           <button class="icon-chip" type="button" data-action="share" title="${escapeHtml(t('action.share'))}" aria-label="${escapeHtml(t('action.share'))} ${safeName}">${ic('share')}</button>
           <button class="icon-chip" type="button" data-action="download" title="${escapeHtml(t('action.download'))}" aria-label="${escapeHtml(t('action.download'))} ${safeName}">${ic('download')}</button>
+          <button class="icon-chip" type="button" data-action="move" title="${escapeHtml(t('action.move'))}" aria-label="${escapeHtml(t('action.move'))} ${safeName}">${ic('move')}</button>
           <button class="icon-chip" type="button" data-action="rename" title="${escapeHtml(t('action.rename'))}" aria-label="${escapeHtml(t('action.rename'))} ${safeName}">${ic('edit')}</button>
           <button class="icon-chip danger" type="button" data-action="delete" title="${escapeHtml(t('action.delete'))}" aria-label="${escapeHtml(t('action.delete'))} ${safeName}">${ic('trash')}</button>
         </div>
@@ -1864,6 +1883,7 @@ function renderListRow(file) {
       <div class="row-actions">
         <button class="icon-btn share-row-btn" type="button" data-action="share" title="${escapeHtml(t('action.share'))}" aria-label="${escapeHtml(t('action.share'))} ${safeName}">${ic('share')}</button>
         <button class="icon-btn" type="button" data-action="download" title="${escapeHtml(t('action.download'))}" aria-label="${escapeHtml(t('action.download'))} ${safeName}">${ic('download')}</button>
+        <button class="icon-btn move-row-btn" type="button" data-action="move" title="${escapeHtml(t('action.move'))}" aria-label="${escapeHtml(t('action.move'))} ${safeName}">${ic('move')}</button>
         <button class="icon-btn rename-row-btn" type="button" data-action="rename" title="${escapeHtml(t('action.rename'))}" aria-label="${escapeHtml(t('action.rename'))} ${safeName}">${ic('edit')}</button>
         <button class="icon-btn danger delete-row-btn" type="button" data-action="delete" title="${escapeHtml(t('action.delete'))}" aria-label="${escapeHtml(t('action.delete'))} ${safeName}">${ic('trash')}</button>
       </div>
@@ -1995,6 +2015,8 @@ function handleFileAction(action, file) {
   if (!file) return;
   if (action === 'download') {
     downloadFile(file);
+  } else if (action === 'move') {
+    openMoveFileModal(file);
   } else if (action === 'rename') {
     openRenameFileModal(file);
   } else if (action === 'delete') {
@@ -2696,6 +2718,137 @@ function openRenameFolderModal() {
   });
 }
 
+function openMoveFolderModal() {
+  const folder = activeFolder();
+  if (!folder || folder.kind === 'home') return;
+  const selectedParent = folder.parentId && folder.parentId !== OVERVIEW_ID ? folder.parentId : '';
+  const excluded = folderDescendantIds(folder.id);
+  openModalContainer(`
+    <div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="modal-title">
+      <div class="modal-head">
+        <div class="modal-icon">${ic('move')}</div>
+        <div class="modal-title-wrap">
+          <h2 class="modal-title" id="modal-title">${escapeHtml(t('moveFolder.title'))}</h2>
+          <p class="modal-subtitle">${escapeHtml(folder.name)}</p>
+        </div>
+        <button class="icon-btn" type="button" data-modal-close aria-label="${escapeHtml(t('action.close'))}">${ic('close')}</button>
+      </div>
+      <form id="move-folder-form">
+        <div class="modal-body">
+          <div class="form-stack">
+            <div class="form-field">
+              <label for="move-folder-parent">${escapeHtml(t('newFolder.locationLabel'))}</label>
+              <select id="move-folder-parent" class="select">${folderTreeOptions(selectedParent, { excludeIds: excluded })}</select>
+            </div>
+            <div id="modal-error" class="form-error hidden"></div>
+          </div>
+        </div>
+        <div class="modal-actions">
+          <button class="secondary-btn" type="button" data-modal-close>${escapeHtml(t('action.cancel'))}</button>
+          <button class="primary-btn" type="submit" id="move-folder-submit">${ic('move')} ${escapeHtml(t('action.move'))}</button>
+        </div>
+      </form>
+    </div>
+  `);
+  $('#move-folder-parent')?.focus();
+  $('#move-folder-form')?.addEventListener('submit', async (event) => {
+    event.preventDefault();
+    clearModalError();
+    const parentId = $('#move-folder-parent').value || null;
+    const button = $('#move-folder-submit');
+    const original = button.innerHTML;
+    button.disabled = true;
+    button.innerHTML = `<span class="spinner"></span> ${escapeHtml(t('action.processing'))}`;
+    try {
+      await api(`/api/folders/${encodeURIComponent(folder.id)}/move`, {
+        method: 'POST',
+        body: { parentId },
+      });
+      closeModal();
+      toast(t('move.success'), 'success');
+      await refreshFolders();
+      renderContent();
+    } catch (error) {
+      showModalError(error.message || t('modal.failed'));
+      button.disabled = false;
+      button.innerHTML = original;
+    }
+  });
+}
+
+function openMoveFileModal(file) {
+  if (!file) return;
+  const options = folderTreeOptions('', {
+    includeRoot: false,
+    excludeIds: new Set([file.folderId]),
+  });
+  openModalContainer(`
+    <div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="modal-title">
+      <div class="modal-head">
+        <div class="modal-icon">${ic('move')}</div>
+        <div class="modal-title-wrap">
+          <h2 class="modal-title" id="modal-title">${escapeHtml(t('moveFile.title'))}</h2>
+          <p class="modal-subtitle">${escapeHtml(file.name)}</p>
+        </div>
+        <button class="icon-btn" type="button" data-modal-close aria-label="${escapeHtml(t('action.close'))}">${ic('close')}</button>
+      </div>
+      <form id="move-file-form">
+        <div class="modal-body">
+          <div class="form-stack">
+            <div class="form-field">
+              <label for="move-file-destination">${escapeHtml(t('newFolder.locationLabel'))}</label>
+              <select id="move-file-destination" class="select">
+                <option value="" selected>${escapeHtml(t('move.selectFolder'))}</option>
+                ${options}
+              </select>
+            </div>
+            <div id="modal-error" class="form-error hidden"></div>
+          </div>
+        </div>
+        <div class="modal-actions">
+          <button class="secondary-btn" type="button" data-modal-close>${escapeHtml(t('action.cancel'))}</button>
+          <button class="primary-btn" type="submit" id="move-file-submit">${ic('move')} ${escapeHtml(t('action.move'))}</button>
+        </div>
+      </form>
+    </div>
+  `);
+  $('#move-file-destination')?.focus();
+  $('#move-file-form')?.addEventListener('submit', async (event) => {
+    event.preventDefault();
+    clearModalError();
+    const destinationFolderId = $('#move-file-destination').value;
+    if (!destinationFolderId) {
+      showModalError(t('move.errSelect'));
+      return;
+    }
+    if (destinationFolderId === file.folderId) {
+      showModalError(t('move.errSame'));
+      return;
+    }
+    const button = $('#move-file-submit');
+    const original = button.innerHTML;
+    button.disabled = true;
+    button.innerHTML = `<span class="spinner"></span> ${escapeHtml(t('action.processing'))}`;
+    try {
+      await api(
+        `/api/files/${encodeURIComponent(file.folderId)}/${encodeURIComponent(file.id)}/move`,
+        { method: 'POST', body: { destinationFolderId } },
+      );
+      closeModal();
+      toast(t('move.success'), 'success');
+      if (state.selectionMode) clearSelectionState();
+      updateHeader();
+      updateSelectionUI();
+      await refreshFolders();
+      await loadFiles({ silent: true });
+    } catch (error) {
+      showModalError(error.message || t('modal.failed'));
+      button.disabled = false;
+      button.innerHTML = original;
+    }
+  });
+}
+
 function openDeleteFolderModal() {
   const folder = activeFolder();
   if (!folder || folder.kind === 'home') return;
@@ -2795,6 +2948,7 @@ function openPreview(file) {
         <div class="modal-head-actions">
           <button class="icon-btn" type="button" data-preview-share title="${escapeHtml(t('action.share'))}">${ic('share')}</button>
           <button class="icon-btn" type="button" data-preview-download title="${escapeHtml(t('action.download'))}">${ic('download')}</button>
+          <button class="icon-btn" type="button" data-preview-move title="${escapeHtml(t('action.move'))}">${ic('move')}</button>
           <button class="icon-btn" type="button" data-preview-rename title="${escapeHtml(t('action.rename'))}">${ic('edit')}</button>
           <button class="icon-btn" type="button" data-preview-delete title="${escapeHtml(t('action.delete'))}">${ic('trash')}</button>
           <button class="icon-btn" type="button" data-modal-close title="${escapeHtml(t('action.close'))}">${ic('close')}</button>
@@ -2808,6 +2962,7 @@ function openPreview(file) {
     button.addEventListener('click', () => downloadFile(file));
   });
   $('[data-preview-share]', els.modalRoot)?.addEventListener('click', () => openShareFileModal(file));
+  $('[data-preview-move]', els.modalRoot)?.addEventListener('click', () => openMoveFileModal(file));
   $('[data-preview-rename]', els.modalRoot)?.addEventListener('click', () => openRenameFileModal(file));
   $('[data-preview-delete]', els.modalRoot)?.addEventListener('click', () => openDeleteFileModal(file));
 
@@ -3308,6 +3463,7 @@ function bindEvents() {
 
   els.deleteFolderBtn.addEventListener('click', openDeleteFolderModal);
   els.renameFolderBtn.addEventListener('click', openRenameFolderModal);
+  els.moveFolderBtn.addEventListener('click', openMoveFolderModal);
 
   let searchTimer = null;
   els.searchInput.addEventListener('input', () => {

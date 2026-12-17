@@ -520,6 +520,16 @@ export function createApp({
   );
 
   app.post(
+    '/api/folders/:folderId/move',
+    asyncHandler(async (req, res) => {
+      const folder = await indexer.moveFolder(req.params.folderId, req.body?.parentId ?? null);
+      res.json({
+        folder: { ...folder, sync: indexer.getSyncState(folder.id) },
+      });
+    }),
+  );
+
+  app.post(
     '/api/folders/archive',
     asyncHandler(async (req, res) => {
       const result = await indexer.archiveAllFolders();
@@ -636,6 +646,18 @@ export function createApp({
         req.params.folderId,
         toInt(req.params.messageId, -1),
         req.body?.name,
+      );
+      res.json({ file });
+    }),
+  );
+
+  app.post(
+    '/api/files/:folderId/:messageId/move',
+    asyncHandler(async (req, res) => {
+      const file = await indexer.moveFile(
+        req.params.folderId,
+        toInt(req.params.messageId, -1),
+        req.body?.destinationFolderId,
       );
       res.json({ file });
     }),

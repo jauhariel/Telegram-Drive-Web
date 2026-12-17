@@ -510,7 +510,45 @@ async function runJourney(baseUrl) {
   payload = await session.expectJson('/api/overview', 200);
   const childOverview = payload.folders.find((folder) => folder.id === childFolderId);
   assert.equal(childOverview.parentId, folderId);
-  pass('nested subfolders persist under their parent folder');
+
+  payload = await session.expectJson(`/api/folders/${childFolderId}/move`, 200, {
+    method: 'POST',
+    body: { parentId: null },
+  });
+  assert.ok(payload.folder.parentId === null);
+  payload = await session.expectJson(`/api/folders/${childFolderId}/move`, 200, {
+    method: 'POST',
+    body: { parentId: folderId },
+  });
+  assert.equal(payload.folder.parentId, folderId);
+  await session.expectJson(`/api/folders/${folderId}/move`, 400, {
+    method: 'POST',
+    body: { parentId: childFolderId },
+  });
+  await session.expectJson('/api/folders/home/move', 400, {
+    method: 'POST',
+    body: { parentId: null },
+  });
+  pass('nested subfolders persist and can be moved without creating cycles');
+
+  payload = await session.expectJson('/api/files/1001/101/move', 200, {
+    method: 'POST',
+    body: { destinationFolderId: '1002' },
+  });
+  assert.equal(payload.file.folderId, '1002');
+  assert.equal(payload.file.name, 'Rencana-Perjalanan.md');
+  const movedFileId = payload.file.id;
+  await session.expectJson(`/api/files/1002/${movedFileId}/move`, 400, {
+    method: 'POST',
+    body: { destinationFolderId: '1002' },
+  });
+  payload = await session.expectJson(`/api/files/1002/${movedFileId}/move`, 200, {
+    method: 'POST',
+    body: { destinationFolderId: '1001' },
+  });
+  assert.equal(payload.file.folderId, '1001');
+  assert.equal(payload.file.name, 'Rencana-Perjalanan.md');
+  pass('files can be moved between folders through the Telegram fixture');
 
   const archived = await session.expectJson('/api/folders/archive', 200, { method: 'POST' });
   assert.equal(archived.total, 5);

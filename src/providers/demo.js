@@ -522,6 +522,27 @@ export class DemoProvider {
     return { ...record.meta, folderId };
   }
 
+  async moveFile(folder, messageId, destinationFolder) {
+    const sourceId = String(folder.id);
+    const destinationId = String(destinationFolder.id);
+    this._ensureFolder(destinationId);
+    const record = this._record(sourceId, messageId);
+    if (!record) throw new HttpError(404, 'FILE_NOT_FOUND', 'File not found in the directory index.');
+    const nextMessageId = ++this.nextMessageId;
+    const nextMeta = {
+      ...record.meta,
+      messageId: nextMessageId,
+      documentId: `demo-${destinationId}-${nextMessageId}`,
+    };
+    this.records.set(`${destinationId}:${nextMessageId}`, {
+      folderId: destinationId,
+      content: record.content,
+      meta: nextMeta,
+    });
+    this.records.delete(`${sourceId}:${Number(messageId)}`);
+    return { ...nextMeta, folderId: destinationId };
+  }
+
   async deleteFile(folder, messageId) {
     const folderId = String(folder.id);
     const key = `${folderId}:${Number(messageId)}`;

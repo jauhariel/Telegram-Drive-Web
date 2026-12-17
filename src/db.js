@@ -401,6 +401,16 @@ export class Store {
     return this.getFolder(id);
   }
 
+  moveFolder(folderId, parentId = null) {
+    const id = String(folderId);
+    const resolvedParent = parentId ? String(parentId) : null;
+    const now = nowSeconds();
+    this.db
+      .prepare('UPDATE folders SET parent_id = ?, updated_at = ? WHERE id = ?')
+      .run(resolvedParent, now, id);
+    return this.getFolder(id);
+  }
+
   getFolders() {
     return this.db
       .prepare(
@@ -554,6 +564,34 @@ export class Store {
           .run(String(folderId));
       }
     });
+  }
+
+  moveFile(sourceFolderId, messageId, destinationFolderId, moved) {
+    const sourceId = String(sourceFolderId);
+    const destinationId = String(destinationFolderId);
+    const previousMessageId = Number(messageId);
+    const nextMessageId = Number(moved.messageId ?? moved.id);
+    this.transaction(() => {
+      this.db
+        .prepare('DELETE FROM files WHERE folder_id = ? AND message_id = ?')
+        .run(sourceId, previousMessageId);
+      this.upsertFile(destinationId, moved);
+      this.db
+        .prepare(
+          `UPDATE file_shares
+           SET folder_id = ?, message_id = ?, file_name = ?, file_size = ?
+           WHERE folder_id = ? AND message_id = ?`,
+        )
+        .run(
+          destinationId,
+          nextMessageId,
+          moved.name,
+          Number(moved.size || 0),
+          sourceId,
+          previousMessageId,
+        );
+    });
+    return this.getFile(destinationId, nextMessageId);
   }
 
   upsertFile(folderId, file) {

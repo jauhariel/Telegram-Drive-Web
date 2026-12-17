@@ -284,6 +284,36 @@ export class Indexer {
     );
   }
 
+  async moveFolder(folderId, parentId = null) {
+    const folder = this.store.getFolder(folderId);
+    if (!folder) throw new HttpError(404, 'FOLDER_NOT_FOUND', 'Folder not found.');
+    if (folder.kind === 'home') {
+      throw new HttpError(400, 'CANNOT_MOVE_HOME', 'Saved Messages cannot be moved.');
+    }
+    let resolvedParent = null;
+    if (parentId && String(parentId) !== '__folders__') {
+      const parent = this.store.getFolder(String(parentId));
+      if (!parent || !parent.available) {
+        throw new HttpError(404, 'PARENT_NOT_FOUND', 'Folder induk tidak ditemukan.');
+      }
+      const seen = new Set();
+      let cursor = parent;
+      while (cursor && !seen.has(cursor.id)) {
+        if (cursor.id === folder.id) {
+          throw new HttpError(
+            400,
+            'INVALID_MOVE',
+            'A folder cannot be moved into itself or one of its subfolders.',
+          );
+        }
+        seen.add(cursor.id);
+        cursor = cursor.parentId ? this.store.getFolder(cursor.parentId) : null;
+      }
+      resolvedParent = parent.id;
+    }
+    return this.store.moveFolder(folder.id, resolvedParent);
+  }
+
   async archiveAllFolders() {
     const channels = this.store.getFolders().filter((folder) => folder.kind !== 'home');
     if (!channels.length) return { archived: 0, total: 0, skipped: 0 };
@@ -334,6 +364,30 @@ export class Indexer {
     await this.provider.renameFile(folder, messageId, displayName);
     const classified = classifyFile(displayName, existing.mimeType);
     return this.store.renameFile(folder.id, messageId, displayName, classified.kind);
+  }
+
+  async moveFile(folderId, messageId, destinationFolderId) {
+    const folder = this.store.getFolder(folderId);
+    if (!folder) throw new HttpError(404, 'FOLDER_NOT_FOUND', 'Folder not found.');
+    const existing = this.store.getFile(folder.id, messageId);
+    if (!existing) throw new HttpError(404, 'FILE_NOT_FOUND', 'File not found in the directory index.');
+    const destinationId = String(destinationFolderId ?? '').trim();
+    if (!destinationId) {
+      throw new HttpError(400, 'INVALID_DESTINATION', 'Choose a destination folder.');
+    }
+    const destination = this.store.getFolder(destinationId);
+    if (!destination || !destination.available) {
+      throw new HttpError(404, 'DESTINATION_NOT_FOUND', 'Destination folder not found.');
+    }
+    if (destination.id === folder.id) {
+      throw new HttpError(400, 'SAME_FOLDER', 'File is already in this folder.');
+    }
+    const status = this.provider.status();
+    if (!status.authorized) {
+      throw new HttpError(409, 'TELEGRAM_NOT_CONNECTED', 'Connect your Telegram account first.');
+    }
+    const moved = await this.provider.moveFile(folder, Number(messageId), destination);
+    return this.store.moveFile(folder.id, Number(messageId), destination.id, moved);
   }
 
   async deleteFile(folderId, messageId) {

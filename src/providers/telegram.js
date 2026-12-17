@@ -1070,6 +1070,47 @@ export class TelegramProvider {
     return true;
   }
 
+  async moveFile(folder, messageId, destinationFolder) {
+    const client = await this.ready();
+    const sourcePeer = this.resolvePeer(folder);
+    const destinationPeer = this.resolvePeer(destinationFolder);
+    const forwarded = await this.operation(
+      client.forwardMessages(destinationPeer, {
+        messages: [Number(messageId)],
+        fromPeer: sourcePeer,
+        dropAuthor: true,
+      }),
+      'Memindahkan file di Telegram timeout.',
+    );
+    const newMessage = Array.isArray(forwarded) ? forwarded[0] : forwarded;
+    if (!newMessage) {
+      throw new HttpError(502, 'MOVE_FAILED', 'Telegram tidak mengembalikan pesan hasil pemindahan.');
+    }
+    const moved = this.messageToFile(newMessage, String(destinationFolder.id));
+    if (!moved) {
+      try {
+        await client.deleteMessages(destinationPeer, [Number(newMessage.id)], { revoke: true });
+      } catch {
+        // Best-effort cleanup of the forwarded copy.
+      }
+      throw new HttpError(502, 'MOVE_FAILED', 'File hasil pemindahan tidak dapat dibaca dari Telegram.');
+    }
+    try {
+      await this.operation(
+        client.deleteMessages(sourcePeer, [Number(messageId)], { revoke: true }),
+        'Menghapus file asal di Telegram timeout.',
+      );
+    } catch (error) {
+      try {
+        await client.deleteMessages(destinationPeer, [Number(newMessage.id)], { revoke: true });
+      } catch {
+        // Best-effort rollback of the forwarded copy.
+      }
+      throw error;
+    }
+    return moved;
+  }
+
   async deleteFile(folder, messageId) {
     const client = await this.ready();
     const peer = this.resolvePeer(folder);
