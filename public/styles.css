@@ -2392,10 +2392,25 @@ html[data-theme="light"] .preview-modal .modal-body {
 .folder-overview-grid {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
-  align-items: start;
+  grid-auto-rows: 1fr;
+  align-items: stretch;
   gap: 14px;
   max-width: 1120px;
   margin: 0 auto;
+}
+
+.folder-overview-grid .folder-card {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+}
+
+.folder-overview-grid .folder-card-head {
+  flex: 1 1 auto;
+}
+
+.folder-overview-grid .folder-card-foot {
+  margin-top: auto;
 }
 
 .folder-card {
@@ -3244,6 +3259,7 @@ html[data-theme="light"] .preview-modal .modal-body {
     align-items: flex-start;
     flex-wrap: wrap;
     gap: 3px 4px;
+    min-height: 2.6em;
     font-size: 12.5px;
     line-height: 1.25;
     white-space: normal;
