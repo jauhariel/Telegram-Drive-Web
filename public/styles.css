@@ -1807,13 +1807,14 @@ svg {
   position: fixed;
   inset: 0;
   z-index: 100;
-  padding: 18px;
+  padding: max(18px, env(safe-area-inset-top)) max(18px, env(safe-area-inset-right)) max(18px, env(safe-area-inset-bottom)) max(18px, env(safe-area-inset-left));
   background: rgba(2, 6, 14, 0.65);
   backdrop-filter: blur(8px);
   display: flex;
   align-items: center;
   justify-content: center;
   overflow-y: auto;
+  overscroll-behavior: contain;
 }
 
 .modal-card.backup-modal {
@@ -1867,7 +1868,9 @@ svg {
 
 .modal-card {
   width: min(440px, 100%);
-  max-height: calc(100vh - 36px);
+  max-height: calc(100vh - 36px - env(safe-area-inset-top) - env(safe-area-inset-bottom));
+  max-height: calc(100dvh - 36px - env(safe-area-inset-top) - env(safe-area-inset-bottom));
+  margin: auto;
   display: flex;
   flex-direction: column;
   border-radius: 18px;
@@ -2242,6 +2245,8 @@ svg {
   padding: 17px;
   overflow-y: auto;
   min-height: 0;
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
 }
 
 .modal-actions {
@@ -3946,11 +3951,12 @@ html[data-theme="light"] .preview-modal .modal-body {
   }
 
   .modal-root {
-    padding: 10px;
+    padding: max(10px, env(safe-area-inset-top)) max(10px, env(safe-area-inset-right)) max(10px, env(safe-area-inset-bottom)) max(10px, env(safe-area-inset-left));
   }
 
   .modal-card {
-    max-height: calc(100vh - 20px);
+    max-height: calc(100vh - 20px - env(safe-area-inset-top) - env(safe-area-inset-bottom));
+    max-height: calc(100dvh - 20px - env(safe-area-inset-top) - env(safe-area-inset-bottom));
   }
 
   .preview-pdf,
