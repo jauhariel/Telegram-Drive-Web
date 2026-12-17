@@ -1193,9 +1193,6 @@ function updateHeader() {
   if (folder && !overview && !hasSearch) {
     if (activeJob?.syncing) metaParts.push(t('header.indexing'));
     else if (folder.lastError) metaParts.push(t('header.syncFailed'));
-    else if (folder.lastIndexedAt) {
-      metaParts.push(t('header.updated', { time: formatRelative(folder.lastIndexedAt) }));
-    }
   }
   els.folderMeta.textContent = metaParts.join(' · ');
   const canManageFolder = !overview && folder && folder.kind !== 'home' && !hasSearch;
@@ -1210,6 +1207,7 @@ function updateHeader() {
   if (folder) {
     const ancestors = folderAncestors(folder);
     const crumbs = [
+      `<span class="breadcrumb-icon" aria-hidden="true">${ic('folder')}</span>`,
       `<button type="button" data-breadcrumb-overview>${escapeHtml(t('overview.title'))}</button>`,
     ];
     ancestors.forEach((item, index) => {
