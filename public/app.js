@@ -40,6 +40,7 @@ const ICONS = {
   sun: '<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>',
   chevronLeft: '<path d="m15 18-6-6 6-6"/>',
   chevronRight: '<path d="m9 18 6-6-6-6"/>',
+  minimize: '<path d="M5 12h14"/>',
   arrowUp: '<path d="M12 19V5M5 12l7-7 7 7"/>',
   arrowDown: '<path d="M12 5v14M19 12l-7 7-7-7"/>',
   external: '<path d="M15 3h6v6M10 14 21 3M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/>',
@@ -185,6 +186,8 @@ const state = {
   toastTimers: new Set(),
   uploadSeq: 0,
   uploadDrawerTimer: null,
+  uploadDrawerMinimized: false,
+  uploadSummary: null,
   selectionMode: false,
   selectedFiles: new Map(),
   sessionExpired: false,
@@ -203,7 +206,7 @@ function cacheElements() {
     'modal-root', 'upload-drawer', 'toast-root', 'file-input', 'back-to-folders-btn',
     'file-controls', 'folder-breadcrumb', 'new-folder-inline-btn',
     'select-btn', 'selection-bar', 'selection-count', 'select-all-btn', 'select-clear-btn',
-    'selection-download-btn', 'archive-folders-btn', 'language-select', 'auth-language-select',
+    'selection-download-btn', 'upload-mini-btn', 'archive-folders-btn', 'language-select', 'auth-language-select',
   ];
   for (const id of ids) {
     els[id.replace(/-([a-z])/g, (_, c) => c.toUpperCase())] = document.getElementById(id);
@@ -2830,17 +2833,78 @@ function openPreview(file) {
 // Uploads
 // ---------------------------------------------------------------------------
 
-function showUploadDrawer() {
-  els.uploadDrawer.classList.remove('hidden');
+function showUploadDrawer({ expand = false } = {}) {
+  if (expand) state.uploadDrawerMinimized = false;
+  if (!state.uploadDrawerMinimized) els.uploadDrawer.classList.remove('hidden');
   if (!els.uploadDrawer.querySelector('.upload-list')) {
     els.uploadDrawer.innerHTML = `
       <div class="upload-drawer-head">
-        <span id="upload-drawer-title">${escapeHtml(t('upload.drawerTitle'))}</span>
-        <button class="mini-btn" type="button" data-close-upload>${escapeHtml(t('action.close'))}</button>
+        <div class="upload-drawer-heading">
+          <span id="upload-drawer-title">${escapeHtml(t('upload.drawerTitle'))}</span>
+          <span id="upload-summary" class="upload-summary"></span>
+        </div>
+        <div class="upload-drawer-head-actions">
+          <button class="mini-btn upload-minimize-btn" type="button" data-minimize-upload title="${escapeHtml(t('upload.minimize'))}" aria-label="${escapeHtml(t('upload.minimize'))}">${ic('minimize')}</button>
+          <button class="mini-btn" type="button" data-close-upload>${escapeHtml(t('action.close'))}</button>
+        </div>
       </div>
       <div class="upload-list" id="upload-list"></div>
     `;
   }
+  updateUploadMiniButton();
+}
+
+function updateUploadMiniButton() {
+  if (!els.uploadMiniBtn) return;
+  const summary = state.uploadSummary;
+  if (!state.uploadDrawerMinimized || !summary) {
+    els.uploadMiniBtn.classList.add('hidden');
+    return;
+  }
+  const active = summary.completed < summary.total;
+  const failed = summary.failed > 0;
+  els.uploadMiniBtn.classList.remove('hidden');
+  els.uploadMiniBtn.innerHTML = `
+    <span class="upload-mini-icon">${active ? '<span class="spinner"></span>' : ic(failed ? 'alert' : 'check')}</span>
+    <span class="upload-mini-badge">${summary.completed}/${summary.total}</span>
+  `;
+  const label = t('upload.progressLabel', {
+    completed: summary.completed,
+    total: summary.total,
+  });
+  els.uploadMiniBtn.title = label;
+  els.uploadMiniBtn.setAttribute('aria-label', label);
+}
+
+function minimizeUploadDrawer() {
+  if (!els.uploadDrawer.querySelector('.upload-list') || !state.uploadSummary) return;
+  state.uploadDrawerMinimized = true;
+  if (state.uploadDrawerTimer) {
+    clearTimeout(state.uploadDrawerTimer);
+    state.uploadDrawerTimer = null;
+  }
+  els.uploadDrawer.classList.add('hidden');
+  updateUploadMiniButton();
+}
+
+function expandUploadDrawer() {
+  if (!els.uploadDrawer.querySelector('.upload-list')) return;
+  if (state.uploadDrawerTimer) {
+    clearTimeout(state.uploadDrawerTimer);
+    state.uploadDrawerTimer = null;
+  }
+  state.uploadDrawerMinimized = false;
+  els.uploadDrawer.classList.remove('hidden');
+  updateUploadMiniButton();
+}
+
+function updateUploadSummary({ total = 0, completed = 0, success = 0, failed = 0 } = {}) {
+  state.uploadSummary = { total, completed, success, failed };
+  const summary = $('#upload-summary');
+  if (summary) {
+    summary.textContent = t('upload.summary', { total, completed, success, failed });
+  }
+  updateUploadMiniButton();
 }
 
 function hideUploadDrawer() {
@@ -2848,8 +2912,11 @@ function hideUploadDrawer() {
     clearTimeout(state.uploadDrawerTimer);
     state.uploadDrawerTimer = null;
   }
+  state.uploadDrawerMinimized = false;
+  state.uploadSummary = null;
   els.uploadDrawer.classList.add('hidden');
   els.uploadDrawer.innerHTML = '';
+  els.uploadMiniBtn.classList.add('hidden');
 }
 
 function createUploadItem(name) {
@@ -3000,7 +3067,10 @@ async function handleUploadFiles(fileList) {
     clearTimeout(state.uploadDrawerTimer);
     state.uploadDrawerTimer = null;
   }
+  showUploadDrawer({ expand: true });
+  updateUploadSummary({ total: files.length, completed: 0, success: 0, failed: 0 });
   let successCount = 0;
+  let completedCount = 0;
   const errors = [];
   for (const file of files) {
     const itemApi = createUploadItem(file.name);
@@ -3012,8 +3082,23 @@ async function handleUploadFiles(fileList) {
     } catch (error) {
       itemApi.setStatus(error.message || t('upload.failed'), 'error');
       errors.push({ name: file.name, message: error.message || t('upload.defaultError') });
+      completedCount += 1;
+      updateUploadSummary({
+        total: files.length,
+        completed: completedCount,
+        success: successCount,
+        failed: errors.length,
+      });
       if (error.status === 401) break;
+      continue;
     }
+    completedCount += 1;
+    updateUploadSummary({
+      total: files.length,
+      completed: completedCount,
+      success: successCount,
+      failed: errors.length,
+    });
   }
   if (successCount > 0) {
     toast(t('upload.successToast', { count: successCount, folder: folder.name }), 'success');
@@ -3023,7 +3108,10 @@ async function handleUploadFiles(fileList) {
   if (errors.length > 0) {
     toast(t('upload.errorsToast', { count: errors.length, error: errors[0].message }), 'error');
   }
-  state.uploadDrawerTimer = setTimeout(hideUploadDrawer, errors.length ? 8000 : 4500);
+  state.uploadDrawerTimer = setTimeout(() => {
+    if (state.uploadDrawerMinimized) return;
+    hideUploadDrawer();
+  }, errors.length ? 8000 : 4500);
 }
 
 // ---------------------------------------------------------------------------
@@ -3427,7 +3515,10 @@ function bindEvents() {
 
   els.uploadDrawer.addEventListener('click', (event) => {
     if (event.target.closest('[data-close-upload]')) hideUploadDrawer();
+    else if (event.target.closest('[data-minimize-upload]')) minimizeUploadDrawer();
   });
+
+  els.uploadMiniBtn.addEventListener('click', expandUploadDrawer);
 
   document.addEventListener('keydown', (event) => {
     if (event.key === 'Escape') {
