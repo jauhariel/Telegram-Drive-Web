@@ -1745,7 +1745,6 @@ function renderFolderCard(folder, stats) {
       <div class="folder-card-foot">
         <span class="folder-card-updated">${escapeHtml(footerStatus)}</span>
         <span class="folder-card-actions">
-          <button type="button" class="folder-subfolder-btn" data-new-subfolder="${escapeHtml(folder.id)}">${ic('plus')} ${escapeHtml(t('overview.subfolderButton'))}</button>
           <button type="button" class="folder-open-btn" data-open-folder="${escapeHtml(folder.id)}">${escapeHtml(t('overview.openFolder'))} ${ic('chevronRight')}</button>
         </span>
       </div>
@@ -3183,12 +3182,6 @@ function bindEvents() {
     if (overviewSync) {
       event.stopPropagation();
       syncFolderById(overviewSync.dataset.overviewSync);
-      return;
-    }
-    const newSubfolder = event.target.closest('[data-new-subfolder]');
-    if (newSubfolder) {
-      event.stopPropagation();
-      openNewFolderModal(newSubfolder.dataset.newSubfolder);
       return;
     }
     const openFolderEl = event.target.closest('[data-open-folder]');
