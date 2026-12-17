@@ -469,6 +469,73 @@ async function runJourney(baseUrl) {
   assert.equal(payload.total, 0);
   pass('delete removes the file from the directory');
 
+  const chunkPartOne = Buffer.from('chunked upload part one\n');
+  const chunkPartTwo = Buffer.from('chunked upload part two\n');
+  const chunkTotal = chunkPartOne.length + chunkPartTwo.length;
+  const chunkUploadId = 'smoke-chunked-upload-1';
+  const chunkHeaders = (index) => ({
+    'X-Upload-Id': chunkUploadId,
+    'X-Chunk-Index': String(index),
+    'X-Chunk-Count': '2',
+    'X-File-Size': String(chunkTotal),
+    'X-File-Name': encodeURIComponent('Chunked Upload.txt'),
+    'X-File-Type': encodeURIComponent('text/plain'),
+  });
+  let chunkForm = new FormData();
+  chunkForm.append(
+    'file',
+    new Blob([chunkPartOne], { type: 'application/octet-stream' }),
+    'chunk-0.part',
+  );
+  payload = await session.expectJson('/api/folders/home/upload/chunk', 202, {
+    method: 'POST',
+    body: chunkForm,
+    headers: chunkHeaders(0),
+  });
+  assert.equal(payload.ok, true);
+  chunkForm = new FormData();
+  chunkForm.append(
+    'file',
+    new Blob([chunkPartTwo], { type: 'application/octet-stream' }),
+    'chunk-1.part',
+  );
+  payload = await session.expectJson('/api/folders/home/upload/chunk', 202, {
+    method: 'POST',
+    body: chunkForm,
+    headers: chunkHeaders(1),
+  });
+  assert.equal(payload.processing, true);
+  let chunkProgress = null;
+  for (let attempt = 0; attempt < 100; attempt += 1) {
+    await sleep(30);
+    const result = await session.json(`/api/uploads/${chunkUploadId}/progress`);
+    assert.equal(result.response.status, 200);
+    chunkProgress = result.payload;
+    if (chunkProgress.phase === 'done' || chunkProgress.phase === 'error') break;
+  }
+  assert.equal(chunkProgress.phase, 'done');
+  assert.equal(chunkProgress.result.name, 'Chunked Upload.txt');
+  const chunkedFileId = chunkProgress.result.id;
+  const chunkedRaw = await session.request(`/api/files/home/${chunkedFileId}/raw`);
+  assert.equal(chunkedRaw.status, 200);
+  assert.equal(
+    Buffer.from(await chunkedRaw.arrayBuffer()).toString('utf8'),
+    chunkPartOne.toString('utf8') + chunkPartTwo.toString('utf8'),
+  );
+  await session.expectJson(`/api/files/home/${chunkedFileId}`, 200, { method: 'DELETE' });
+  chunkForm = new FormData();
+  chunkForm.append(
+    'file',
+    new Blob([chunkPartOne], { type: 'application/octet-stream' }),
+    'chunk-1.part',
+  );
+  await session.expectJson('/api/folders/home/upload/chunk', 404, {
+    method: 'POST',
+    body: chunkForm,
+    headers: { ...chunkHeaders(1), 'X-Upload-Id': 'smoke-chunked-missing' },
+  });
+  pass('chunked uploads reassemble and process uploads asynchronously');
+
   payload = await session.expectJson('/api/folders', 201, {
     method: 'POST',
     body: { name: 'Smoke Folder' },

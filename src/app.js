@@ -1,6 +1,7 @@
 import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
+import { pipeline } from 'node:stream/promises';
 import express from 'express';
 import multer from 'multer';
 import { config as defaultConfig } from './config.js';
@@ -126,6 +127,31 @@ export function createApp({
       fields: 4,
     },
   });
+
+  const MAX_CHUNK_BYTES = 16 * 1024 * 1024;
+  const MAX_CHUNK_COUNT = 1024;
+  const CHUNKED_UPLOAD_TTL_MS = 6 * 60 * 60 * 1000;
+  const chunkUpload = multer({
+    storage: multer.diskStorage({
+      destination: (req, file, callback) => callback(null, uploadDir),
+      filename: (req, file, callback) => callback(null, `${Date.now()}-${randomToken(8)}.chunk`),
+    }),
+    limits: {
+      fileSize: MAX_CHUNK_BYTES,
+      files: 1,
+      fields: 4,
+    },
+  });
+  const chunkedUploads = new Map();
+  const pruneChunkedUploads = () => {
+    const now = Date.now();
+    for (const [id, session] of chunkedUploads) {
+      if (now - session.updatedAt > CHUNKED_UPLOAD_TTL_MS) {
+        chunkedUploads.delete(id);
+        fs.rm(session.partPath, { force: true }, () => {});
+      }
+    }
+  };
 
   const parseCookieHeader = (header) => {
     const cookies = {};
@@ -767,6 +793,204 @@ export function createApp({
       }
       res.setHeader('Cache-Control', 'no-store');
       res.json(progress);
+    }),
+  );
+
+  app.post(
+    '/api/folders/:folderId/upload/chunk',
+    (req, res, next) => {
+      chunkUpload.single('file')(req, res, (error) => {
+        if (error) return next(error);
+        return next();
+      });
+    },
+    asyncHandler(async (req, res) => {
+      const chunkPath = req.file?.path || null;
+      let session = null;
+      try {
+        if (!req.file) {
+          throw new HttpError(400, 'FILE_REQUIRED', 'Choose a file to upload.');
+        }
+        const uploadId = String(req.get('x-upload-id') || '');
+        if (!/^[A-Za-z0-9_-]{8,80}$/.test(uploadId)) {
+          throw new HttpError(400, 'INVALID_UPLOAD_ID', 'Invalid upload id.');
+        }
+        const index = Number.parseInt(String(req.get('x-chunk-index') || ''), 10);
+        const count = Number.parseInt(String(req.get('x-chunk-count') || ''), 10);
+        const fileSize = Number.parseInt(String(req.get('x-file-size') || ''), 10);
+        if (
+          !Number.isInteger(index) ||
+          !Number.isInteger(count) ||
+          !Number.isInteger(fileSize) ||
+          index < 0 ||
+          count < 1 ||
+          count > MAX_CHUNK_COUNT ||
+          index >= count ||
+          fileSize <= 0 ||
+          fileSize > appConfig.maxUploadBytes
+        ) {
+          throw new HttpError(400, 'INVALID_CHUNK', 'Upload chunk metadata is invalid.');
+        }
+        const folderId = String(req.params.folderId);
+        const folder = store.getFolder(folderId);
+        if (!folder || !folder.available) {
+          throw new HttpError(404, 'FOLDER_NOT_FOUND', 'Folder not found.');
+        }
+        const owner = req.auth?.tokenHash || null;
+        pruneChunkedUploads();
+        if (index === 0) {
+          if (chunkedUploads.has(uploadId)) {
+            throw new HttpError(409, 'UPLOAD_IN_PROGRESS', 'Upload is already in progress.');
+          }
+          let decodedName = '';
+          try {
+            decodedName = decodeURIComponent(String(req.get('x-file-name') || ''));
+          } catch {
+            decodedName = '';
+          }
+          let decodedType = '';
+          try {
+            decodedType = decodeURIComponent(String(req.get('x-file-type') || ''));
+          } catch {
+            decodedType = '';
+          }
+          session = {
+            id: uploadId,
+            owner,
+            folderId,
+            name: safeDisplayName(decodedName, 'file'),
+            mimeType: decodedType || 'application/octet-stream',
+            size: fileSize,
+            totalChunks: count,
+            nextIndex: 0,
+            received: 0,
+            partPath: path.join(uploadDir, `${uploadId}.part`),
+            createdAt: Date.now(),
+            updatedAt: Date.now(),
+          };
+          chunkedUploads.set(uploadId, session);
+          createUploadProgress(uploadId, { owner, total: fileSize });
+        } else {
+          session = chunkedUploads.get(uploadId);
+          if (!session) {
+            throw new HttpError(
+              404,
+              'UPLOAD_SESSION_NOT_FOUND',
+              'Upload session expired. Start the upload again.',
+            );
+          }
+          if (session.owner !== owner || session.folderId !== folderId) {
+            throw new HttpError(409, 'UPLOAD_SESSION_MISMATCH', 'Upload session does not match.');
+          }
+          if (
+            session.size !== fileSize ||
+            session.totalChunks !== count ||
+            session.nextIndex !== index
+          ) {
+            throw new HttpError(
+              409,
+              'UPLOAD_CHUNK_OUT_OF_ORDER',
+              'Upload chunk is out of order or does not match the session.',
+            );
+          }
+        }
+        if (session.received + req.file.size > session.size) {
+          throw new HttpError(400, 'UPLOAD_TOO_LARGE', 'Upload chunks exceed the declared file size.');
+        }
+        await pipeline(
+          fs.createReadStream(chunkPath),
+          fs.createWriteStream(session.partPath, { flags: index === 0 ? 'w' : 'a' }),
+        );
+        session.received += req.file.size;
+        session.nextIndex = index + 1;
+        session.updatedAt = Date.now();
+        updateUploadProgress(uploadId, owner, {
+          phase: 'receiving',
+          uploaded: session.received,
+          total: session.size,
+          ratio: session.size ? session.received / session.size : 0,
+          error: null,
+        });
+        if (index < count - 1) {
+          res.status(202).json({
+            ok: true,
+            received: session.received,
+            next: session.nextIndex,
+          });
+          return;
+        }
+        if (session.received !== session.size || session.nextIndex !== session.totalChunks) {
+          throw new HttpError(400, 'UPLOAD_INCOMPLETE', 'Upload is incomplete. Try again.');
+        }
+        chunkedUploads.delete(uploadId);
+        const { partPath, name, mimeType, size: total, owner: sessionOwner } = session;
+        updateUploadProgress(uploadId, sessionOwner, {
+          phase: 'telegram',
+          uploaded: 0,
+          total,
+          ratio: 0,
+          error: null,
+          code: null,
+          result: null,
+        });
+        res.status(202).json({ ok: true, processing: true, uploadId });
+        setImmediate(() => {
+          indexer
+            .uploadFile(folderId, {
+              path: partPath,
+              name,
+              size: total,
+              mimeType,
+              onProgress: (ratio) => {
+                const normalized = Math.min(1, Math.max(0, Number(ratio) || 0));
+                updateUploadProgress(uploadId, sessionOwner, {
+                  phase: normalized >= 0.999 ? 'finalizing' : 'telegram',
+                  uploaded: Math.round(normalized * total),
+                  total,
+                  ratio: normalized,
+                });
+              },
+            })
+            .then((file) => {
+              updateUploadProgress(uploadId, sessionOwner, {
+                phase: 'done',
+                uploaded: total,
+                total,
+                ratio: 1,
+                error: null,
+                code: null,
+                result: file,
+              });
+            })
+            .catch((error) => {
+              updateUploadProgress(uploadId, sessionOwner, {
+                phase: 'error',
+                error: error?.message || 'Upload failed',
+                code: error?.code || null,
+                result: null,
+              });
+            })
+            .finally(() => {
+              fs.rm(partPath, { force: true }, () => {});
+            });
+        });
+      } catch (error) {
+        if (session && chunkedUploads.get(session.id) === session) {
+          chunkedUploads.delete(session.id);
+          fs.rm(session.partPath, { force: true }, () => {});
+          updateUploadProgress(session.id, session.owner, {
+            phase: 'error',
+            error: error?.message || 'Upload failed',
+            code: error?.code || null,
+            result: null,
+          });
+        }
+        throw error;
+      } finally {
+        if (chunkPath) {
+          fs.rm(chunkPath, { force: true }, () => {});
+        }
+      }
     }),
   );
 

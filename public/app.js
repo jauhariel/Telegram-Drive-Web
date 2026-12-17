@@ -156,6 +156,8 @@ class ApiError extends Error {
 }
 
 const OVERVIEW_ID = '__folders__';
+const UPLOAD_CHUNK_SIZE = 8 * 1024 * 1024;
+const UPLOAD_CHUNK_THRESHOLD = 4 * 1024 * 1024;
 
 const state = {
   auth: null,
@@ -3391,6 +3393,187 @@ function uploadOne(file, folderId, itemApi) {
   });
 }
 
+function uploadOneChunked(file, folderId, itemApi) {
+  return new Promise((resolve, reject) => {
+    const uploadId = createUploadId();
+    const fileSize = Number(file.size || 0);
+    const totalChunks = Math.max(1, Math.ceil(fileSize / UPLOAD_CHUNK_SIZE));
+    const encodedName = encodeURIComponent(file.name || 'file');
+    const encodedType = encodeURIComponent(file.type || 'application/octet-stream');
+    let nextIndex = 0;
+    let currentXhr = null;
+    let finished = false;
+    let pollTimer = null;
+    let stallTimer = null;
+    let serverPhaseActive = false;
+    let progressSeen = false;
+
+    const clearStallTimer = () => {
+      if (stallTimer) clearTimeout(stallTimer);
+      stallTimer = null;
+    };
+
+    const stopProgress = () => {
+      finished = true;
+      if (pollTimer) clearTimeout(pollTimer);
+      pollTimer = null;
+      clearStallTimer();
+    };
+
+    const fail = (error) => {
+      if (finished) return;
+      stopProgress();
+      reject(error);
+    };
+
+    const succeed = (uploadedFile) => {
+      if (finished) return;
+      stopProgress();
+      resolve(uploadedFile);
+    };
+
+    const armStallTimer = () => {
+      if (finished || serverPhaseActive) return;
+      clearStallTimer();
+      stallTimer = setTimeout(() => {
+        if (finished || serverPhaseActive) return;
+        const error = new ApiError(t('upload.stalled'), 'UPLOAD_STALLED', 0);
+        try {
+          currentXhr?.abort();
+        } catch {
+          // Ignore abort errors; the upload is reported as stalled.
+        }
+        fail(error);
+      }, 90_000);
+    };
+
+    const pollProgress = async () => {
+      if (finished) return;
+      try {
+        const response = await fetch(
+          `/api/uploads/${encodeURIComponent(uploadId)}/progress`,
+          { credentials: 'same-origin' },
+        );
+        if (response.status === 401) {
+          stopProgress();
+          handleSessionExpired();
+          reject(new ApiError(t('upload.sessionExpired'), 'UNAUTHORIZED', 401));
+          return;
+        }
+        if (response.status === 404 && progressSeen) {
+          fail(new ApiError(t('upload.sessionExpired'), 'UPLOAD_SESSION_NOT_FOUND', 404));
+          return;
+        }
+        if (response.ok) {
+          const data = await response.json();
+          if (finished) return;
+          progressSeen = true;
+          if (!serverPhaseActive) armStallTimer();
+          if (data.phase === 'telegram' || data.phase === 'finalizing' || data.phase === 'done') {
+            serverPhaseActive = true;
+            clearStallTimer();
+            const ratio = Math.min(0.99, Math.max(0, Number(data.ratio) || 0));
+            itemApi.setProgress(
+              data.phase === 'done' ? 1 : ratio,
+              t(data.phase === 'finalizing' ? 'upload.phaseFinalizing' : 'upload.phaseTelegram'),
+              Number(data.uploaded) || 0,
+              Number(data.total) || fileSize,
+            );
+          }
+          if (data.phase === 'done') {
+            succeed(data.result || null);
+            return;
+          }
+          if (data.phase === 'error') {
+            fail(
+              new ApiError(
+                data.error || t('upload.defaultError'),
+                data.code || 'UPLOAD_FAILED',
+                0,
+              ),
+            );
+            return;
+          }
+        }
+      } catch {
+        // Transient progress poll failure; keep the upload running.
+      }
+      if (!finished) pollTimer = setTimeout(pollProgress, 450);
+    };
+
+    const sendChunk = () => {
+      if (finished || nextIndex >= totalChunks) return;
+      const index = nextIndex;
+      const start = index * UPLOAD_CHUNK_SIZE;
+      const end = Math.min(fileSize, start + UPLOAD_CHUNK_SIZE);
+      const blob = file.slice(start, end);
+      const xhr = new XMLHttpRequest();
+      currentXhr = xhr;
+      xhr.open('POST', `/api/folders/${encodeURIComponent(folderId)}/upload/chunk`);
+      xhr.withCredentials = true;
+      xhr.setRequestHeader('X-Upload-Id', uploadId);
+      xhr.setRequestHeader('X-Chunk-Index', String(index));
+      xhr.setRequestHeader('X-Chunk-Count', String(totalChunks));
+      xhr.setRequestHeader('X-File-Size', String(fileSize));
+      xhr.setRequestHeader('X-File-Name', encodedName);
+      xhr.setRequestHeader('X-File-Type', encodedType);
+      armStallTimer();
+      xhr.upload.onprogress = (event) => {
+        if (finished || serverPhaseActive) return;
+        armStallTimer();
+        if (!event.lengthComputable) return;
+        const chunkUploaded = Math.round((event.loaded / event.total) * blob.size);
+        const uploaded = Math.min(fileSize, start + chunkUploaded);
+        const ratio = fileSize ? uploaded / fileSize : 1;
+        itemApi.setProgress(
+          Math.min(0.99, ratio),
+          ratio >= 0.995 ? t('upload.phaseWaiting') : t('upload.phaseSending'),
+          uploaded,
+          fileSize,
+        );
+      };
+      xhr.onerror = () => fail(new ApiError(t('upload.networkError'), 'NETWORK', 0));
+      xhr.onabort = () => fail(new ApiError(t('upload.aborted'), 'ABORTED', 0));
+      xhr.onload = () => {
+        if (finished) return;
+        let payload = null;
+        try {
+          payload = JSON.parse(xhr.responseText);
+        } catch {
+          payload = null;
+        }
+        if (xhr.status >= 200 && xhr.status < 300) {
+          nextIndex = index + 1;
+          if (index >= totalChunks - 1) {
+            itemApi.setProgress(0.99, t('upload.phaseWaiting'), fileSize, fileSize);
+            return;
+          }
+          sendChunk();
+          return;
+        }
+        if (xhr.status === 401) {
+          handleSessionExpired();
+          fail(new ApiError(t('upload.sessionExpired'), 'UNAUTHORIZED', 401));
+          return;
+        }
+        fail(
+          new ApiError(
+            payload?.error || t('upload.httpFailed', { status: xhr.status }),
+            payload?.code || 'UPLOAD_FAILED',
+            xhr.status,
+          ),
+        );
+      };
+      const form = new FormData();
+      form.append('file', blob, `chunk-${index}.part`);
+      xhr.send(form);
+    };
+
+    pollTimer = setTimeout(pollProgress, 450);
+    sendChunk();
+  });
+}
+
 async function handleUploadFiles(fileList) {
   const files = [...fileList].filter((file) => file && file.name);
   if (!files.length) return;
@@ -3412,7 +3595,9 @@ async function handleUploadFiles(fileList) {
     const itemApi = createUploadItem(file.name);
     itemApi.setStatus(t('upload.uploading'));
     try {
-      await uploadOne(file, folder.id, itemApi);
+      const uploader =
+        Number(file.size || 0) > UPLOAD_CHUNK_THRESHOLD ? uploadOneChunked : uploadOne;
+      await uploader(file, folder.id, itemApi);
       itemApi.setStatus(t('upload.done'), 'done');
       successCount += 1;
     } catch (error) {

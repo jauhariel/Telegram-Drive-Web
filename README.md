@@ -59,6 +59,8 @@ desktop app to stay open.
 - File downloads with `Range` support (including video/audio seeking), single/multiple file
   uploads (drag & drop) with accurate two-phase progress (upload to the VPS, then upload to
   Telegram), rename, delete files, create folders (private `[TD]` channels), and delete folders.
+  Uploads larger than 4 MB are sent in 8 MB chunks with background Telegram processing, so files
+  up to 2 GB work through Cloudflare's 100 MB per-request proxy limit.
 - **Multi-select ZIP downloads**: enter selection mode, pick files in a folder or search results,
   and download them together as a streaming ZIP archive (up to 200 files). Files are streamed
   sequentially from Telegram so the archive stays within Telegram's concurrent download limits.
@@ -177,8 +179,10 @@ If you upload large files, make sure every layer in front of the app allows the 
 `MAX_UPLOAD_BYTES` (default 2 GB):
 
 - **Cloudflare proxied DNS** limits request bodies to 100 MB on Free/Pro plans (200 MB Business,
-  500 MB Enterprise). Use a DNS-only (grey cloud) subdomain for uploads, or keep uploads below the
-  Cloudflare limit.
+  500 MB Enterprise). The web panel automatically splits files larger than 4 MB into 8 MB chunks and
+  processes the final Telegram upload asynchronously with progress polling, so uploads up to 2 GB
+  work through Cloudflare. Direct API clients using the non-chunked `/upload` endpoint are still
+  subject to the 100 MB limit.
 - **Caddy** has no default body limit; remove or raise any `request_body { max_size ... }` block.
 - **Nginx** defaults to a 1 MB body limit. Set:
   ```nginx

@@ -1,5 +1,5 @@
 const entries = new Map();
-const TTL_MS = 10 * 60 * 1000;
+const TTL_MS = 6 * 60 * 60 * 1000;
 
 function prune(now = Date.now()) {
   for (const [id, entry] of entries) {
@@ -18,6 +18,8 @@ export function createUploadProgress(id, { owner = null, total = 0 } = {}) {
     total: Number(total || 0),
     ratio: 0,
     error: null,
+    code: null,
+    result: null,
     startedAt: Date.now(),
     updatedAt: Date.now(),
   };
@@ -46,6 +48,8 @@ export function getUploadProgress(id, owner = null) {
     total: entry.total,
     ratio: entry.ratio,
     error: entry.error,
+    code: entry.code || null,
+    result: entry.result || null,
   };
 }
 
