@@ -1706,7 +1706,9 @@ function renderContent() {
 }
 
 function overviewViewClass() {
-  return state.view === 'list' ? 'folder-overview-list' : 'folder-overview-grid';
+  return state.view === 'list'
+    ? 'folder-overview-list subfolder-list'
+    : 'folder-overview-grid subfolder-grid';
 }
 
 function renderOverviewContent() {
@@ -1769,48 +1771,27 @@ function renderFolderCard(folder, stats) {
   const isHome = folder.kind === 'home';
   const syncing = Boolean(folder.sync?.syncing);
   const error = !syncing ? folder.sync?.error || folder.lastError : null;
-  const sub = isHome
-    ? t('overview.homeSubtitle')
-    : folder.isPublic && folder.username
-      ? `@${folder.username}`
-      : t('sidebar.privateChannel');
   const fileTotal = stats?.files ?? Number(folder.fileCount || 0);
   const sizeTotal = stats?.size ?? Number(folder.totalSize || 0);
   const subfolderTotal = stats?.subfolders ?? 0;
-  const footerStatus = error
-    ? t('overview.syncFailed')
-    : syncing
-      ? t('overview.indexing')
-      : folder.lastIndexedAt
-        ? t('overview.updated', { time: formatRelative(folder.lastIndexedAt) })
-        : t('overview.neverIndexed');
+  const metaParts = [fileCount(fileTotal), formatBytes(sizeTotal)];
+  if (subfolderTotal > 0) metaParts.push(subfolderCount(subfolderTotal));
   const errorBody = error
-    ? `<div class="folder-card-body"><div class="folder-card-error">${ic('alert')}<span>${escapeHtml(error)}</span><button class="mini-btn" type="button" data-overview-sync="${escapeHtml(folder.id)}">${ic('refresh')} ${escapeHtml(t('sync.retry'))}</button></div></div>`
+    ? `<div class="folder-card-error">${ic('alert')}<span>${escapeHtml(error)}</span><button class="mini-btn" type="button" data-overview-sync="${escapeHtml(folder.id)}">${ic('refresh')} ${escapeHtml(t('sync.retry'))}</button></div>`
     : '';
   return `
-    <article class="folder-card ${syncing ? 'is-syncing' : ''}">
-      <button type="button" class="folder-card-head" data-open-folder="${escapeHtml(folder.id)}">
-        <span class="folder-icon folder-card-icon" style="--hue:${folderHue(folder)}">${ic(isHome ? 'home' : 'folder')}</span>
-        <span class="folder-card-title">
-          <span class="folder-card-name"><span class="folder-card-name-text">${escapeHtml(folder.name)}</span>${isHome ? '<span class="folder-badge">HOME</span>' : ''}</span>
-          <span class="folder-card-sub">${escapeHtml(sub)}</span>
+    <div class="folder-overview-entry">
+      <button type="button" class="subfolder-card" data-open-folder="${escapeHtml(folder.id)}" title="${escapeHtml(folder.name)}">
+        <span class="folder-icon" style="--hue:${folderHue(folder)}">${ic(isHome ? 'home' : 'folder')}</span>
+        <span class="subfolder-info">
+          <span class="subfolder-name folder-name-with-badge"><span class="folder-card-name-text">${escapeHtml(folder.name)}</span>${isHome ? '<span class="folder-badge">HOME</span>' : ''}</span>
+          <span class="subfolder-meta">${escapeHtml(metaParts.join(' · '))}</span>
         </span>
-        <span class="folder-card-stats">
-          <span class="folder-stat">${t('file.count', { count: `<strong>${fileTotal}</strong>` })}</span>
-          <span class="folder-stat">${formatBytes(sizeTotal)}</span>
-          ${subfolderTotal > 0 ? `<span class="folder-stat">${escapeHtml(subfolderCount(subfolderTotal))}</span>` : ''}
-        </span>
-        ${syncing ? `<span class="spinner folder-card-spinner" aria-label="${escapeHtml(t('sidebar.syncingAria'))}"></span>` : ''}
+        ${syncing ? `<span class="spinner" aria-label="${escapeHtml(t('sidebar.syncingAria'))}"></span>` : ''}
         <span class="folder-open-icon">${ic('chevronRight')}</span>
       </button>
       ${errorBody}
-      <div class="folder-card-foot">
-        <span class="folder-card-updated">${escapeHtml(footerStatus)}</span>
-        <span class="folder-card-actions">
-          <button type="button" class="folder-open-btn" data-open-folder="${escapeHtml(folder.id)}">${escapeHtml(t('overview.openFolder'))} ${ic('chevronRight')}</button>
-        </span>
-      </div>
-    </article>
+    </div>
   `;
 }
 

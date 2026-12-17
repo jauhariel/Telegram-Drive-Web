@@ -2685,18 +2685,35 @@ html[data-theme="light"] .preview-modal .modal-body {
   margin: 0 auto;
 }
 
-.folder-overview-grid .folder-card {
+.folder-overview-entry {
   display: flex;
   flex-direction: column;
+  min-width: 0;
   height: 100%;
 }
 
-.folder-overview-grid .folder-card-head {
+.folder-overview-entry .subfolder-card {
   flex: 1 1 auto;
 }
 
-.folder-overview-grid .folder-card-foot {
-  margin-top: auto;
+.folder-overview-entry .folder-card-error {
+  border: 1px solid color-mix(in srgb, var(--danger) 30%, var(--border));
+  border-radius: 10px;
+  margin-top: 6px;
+}
+
+.folder-name-with-badge {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.folder-name-with-badge .folder-card-name-text {
+  min-width: 0;
+}
+
+.folder-name-with-badge .folder-badge {
+  flex: 0 0 auto;
 }
 
 .folder-card {
