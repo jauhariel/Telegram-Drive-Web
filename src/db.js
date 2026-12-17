@@ -280,6 +280,12 @@ export class Store {
     this.db.prepare('DELETE FROM app_sessions WHERE token_hash = ?').run(tokenHash);
   }
 
+  deleteOtherSessions(keepTokenHash) {
+    this.db
+      .prepare('DELETE FROM app_sessions WHERE token_hash <> ?')
+      .run(String(keepTokenHash || ''));
+  }
+
   pruneSessions(now = nowSeconds()) {
     this.db.prepare('DELETE FROM app_sessions WHERE expires_at <= ?').run(now);
   }
@@ -813,6 +819,17 @@ export class Store {
       .map(mapShareRow);
   }
 
+  listActiveShares() {
+    return this.db
+      .prepare(
+        `SELECT * FROM file_shares
+         WHERE revoked = 0
+         ORDER BY created_at DESC, id DESC`,
+      )
+      .all()
+      .map(mapShareRow);
+  }
+
   revokeShare(id) {
     this.db
       .prepare('UPDATE file_shares SET revoked = 1 WHERE id = ?')
@@ -837,12 +854,25 @@ export class Store {
     const lastRow = this.db
       .prepare('SELECT MAX(last_indexed_at) AS last_indexed FROM folders')
       .get();
+    const kindRows = this.db
+      .prepare(
+        `SELECT kind, COUNT(*) AS files, COALESCE(SUM(size), 0) AS size
+         FROM files WHERE present = 1
+         GROUP BY kind
+         ORDER BY size DESC, kind ASC`,
+      )
+      .all();
     return {
       files: Number(fileRow?.files || 0),
       totalSize: Number(fileRow?.size || 0),
       folders: Number(folderRow?.folders || 0),
       indexedFolders: Number(folderRow?.indexed || 0),
       lastIndexedAt: isoFromSeconds(lastRow?.last_indexed),
+      kinds: kindRows.map((row) => ({
+        kind: row.kind || 'file',
+        files: Number(row.files || 0),
+        size: Number(row.size || 0),
+      })),
     };
   }
 }

@@ -205,4 +205,44 @@ export function registerAuthRoutes(app, store) {
     res.clearCookie(COOKIE_NAME, { path: '/' });
     res.json({ ok: true });
   });
+
+  app.post(
+    '/api/auth/password',
+    asyncRoute(async (req, res) => {
+      const active = getSessionFromRequest(req, store);
+      if (!active) {
+        return res.status(401).json({ error: 'Authentication required', code: 'UNAUTHORIZED' });
+      }
+      const stored = store.getSetting(PASSWORD_SETTING);
+      const currentPassword =
+        typeof req.body?.currentPassword === 'string' ? req.body.currentPassword : '';
+      const newPassword = typeof req.body?.newPassword === 'string' ? req.body.newPassword : '';
+      if (!stored || !verifyPassword(currentPassword, stored)) {
+        return res
+          .status(401)
+          .json({ error: 'Current password is incorrect', code: 'INVALID_CURRENT_PASSWORD' });
+      }
+      if (newPassword.length < 8) {
+        return res.status(400).json({
+          error: 'Use a password with at least 8 characters',
+          code: 'PASSWORD_TOO_SHORT',
+        });
+      }
+      if (newPassword.length > 256) {
+        return res.status(400).json({ error: 'Password is too long', code: 'PASSWORD_TOO_LONG' });
+      }
+      store.setSetting(PASSWORD_SETTING, hashPassword(newPassword));
+      store.deleteOtherSessions(active.tokenHash);
+      return res.json({ ok: true });
+    }),
+  );
+
+  app.post('/api/auth/logout-others', (req, res) => {
+    const active = getSessionFromRequest(req, store);
+    if (!active) {
+      return res.status(401).json({ error: 'Authentication required', code: 'UNAUTHORIZED' });
+    }
+    store.deleteOtherSessions(active.tokenHash);
+    return res.json({ ok: true });
+  });
 }

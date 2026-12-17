@@ -262,6 +262,11 @@ async function runJourney(baseUrl) {
   assert.ok(payload.folders.every((folder) => folder.state === 'idle'));
   pass('full sync indexes every folder through the controlled Telegram fixture');
 
+  payload = await session.expectJson('/api/status', 200);
+  assert.ok(Array.isArray(payload.stats.kinds));
+  assert.ok(payload.stats.kinds.some((item) => item.kind === 'pdf' && item.files > 0));
+  pass('status stats include a file type breakdown');
+
   payload = await session.expectJson('/api/overview', 200);
   assert.equal(payload.folders.length, 4);
   const documentsOverview = payload.folders.find((folder) => folder.id === '1001');
@@ -388,7 +393,15 @@ async function runJourney(baseUrl) {
   const listedShares = await session.expectJson('/api/files/1001/102/shares', 200);
   assert.equal(listedShares.shares.length, 1);
   assert.equal(listedShares.shares[0].url, sharePayload.share.url);
+  payload = await session.expectJson('/api/shares', 200);
+  assert.ok(
+    payload.shares.some(
+      (share) => share.id === sharePayload.share.id && share.url === sharePayload.share.url,
+    ),
+  );
   await session.expectJson(`/api/shares/${sharePayload.share.id}`, 200, { method: 'DELETE' });
+  payload = await session.expectJson('/api/shares', 200);
+  assert.ok(!payload.shares.some((share) => share.id === sharePayload.share.id));
   await publicSession.expectJson(`/api/public/share/${shareToken}`, 410);
   pass('public share links serve files without admin login and can be revoked');
 
@@ -649,6 +662,37 @@ async function runJourney(baseUrl) {
   backupBuffer = Buffer.from(await response.arrayBuffer());
   assert.ok(backupBuffer.length > 500);
   pass('admin backup download exports the database and secret key');
+
+  const otherSession = new Session(baseUrl);
+  await otherSession.expectJson('/api/auth/login', 200, {
+    method: 'POST',
+    body: { password: 'smoke-password-123' },
+  });
+  await session.expectJson('/api/auth/logout-others', 200, { method: 'POST' });
+  await otherSession.expectJson('/api/status', 401);
+  await session.expectJson('/api/auth/password', 401, {
+    method: 'POST',
+    body: { currentPassword: 'wrong-password', newPassword: 'new-password-456' },
+  });
+  await session.expectJson('/api/auth/password', 200, {
+    method: 'POST',
+    body: { currentPassword: 'smoke-password-123', newPassword: 'new-password-456' },
+  });
+  await new Session(baseUrl).expectJson('/api/auth/login', 401, {
+    method: 'POST',
+    body: { password: 'smoke-password-123' },
+  });
+  const newPasswordSession = new Session(baseUrl);
+  await newPasswordSession.expectJson('/api/auth/login', 200, {
+    method: 'POST',
+    body: { password: 'new-password-456' },
+  });
+  await session.expectJson('/api/auth/password', 200, {
+    method: 'POST',
+    body: { currentPassword: 'new-password-456', newPassword: 'smoke-password-123' },
+  });
+  await newPasswordSession.expectJson('/api/status', 401);
+  pass('admin password changes invalidate other sessions and can be restored');
 
   await session.expectJson('/api/auth/logout', 200, { method: 'POST' });
   await session.expectJson('/api/status', 401);

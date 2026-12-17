@@ -29,6 +29,10 @@ desktop app to stay open.
 ## Features
 
 - Admin panel login with an admin password (scrypt) and HttpOnly session cookie plus origin/CSRF protection.
+- **Settings modal** (gear button in the sidebar): change the admin password (other login sessions are
+  signed out), sign out other sessions, theme/language/default view, Telegram reconnect/disconnect,
+  storage statistics with file-type breakdown, backup/archive/sync shortcuts, and a global list of
+  active share links with copy/open/revoke actions.
 - Telegram MTProto connection using your own `api_id`/`api_hash`: login code + two-step verification
   (2FA). The session and `api_hash` are stored encrypted on the server.
 - Detection of desktop-app-compatible folders:

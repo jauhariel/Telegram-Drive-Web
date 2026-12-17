@@ -48,6 +48,7 @@ const ICONS = {
   key: '<circle cx="7.5" cy="15.5" r="5.5"/><path d="m21 2-9.6 9.6M15.5 7.5 18 10l3-3-2.5-2.5"/>',
   share: '<circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="m8.59 13.51 6.83 3.98M15.41 6.51l-6.82 3.98"/>',
   database: '<ellipse cx="12" cy="5" rx="8" ry="3"/><path d="M4 5v6c0 1.7 3.6 3 8 3s8-1.3 8-3V5"/><path d="M4 11v6c0 1.7 3.6 3 8 3s8-1.3 8-3v-6"/>',
+  settings: '<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/>',
 };
 
 function ic(name, extraClass = '') {
@@ -209,7 +210,7 @@ function cacheElements() {
     'modal-root', 'upload-drawer', 'toast-root', 'file-input', 'back-to-folders-btn',
     'file-controls', 'folder-breadcrumb', 'new-folder-inline-btn',
     'select-btn', 'selection-bar', 'selection-count', 'select-all-btn', 'select-clear-btn',
-    'selection-download-btn', 'upload-mini-btn', 'archive-folders-btn', 'language-select', 'auth-language-select',
+    'selection-download-btn', 'upload-mini-btn', 'settings-btn', 'archive-folders-btn', 'language-select', 'auth-language-select',
   ];
   for (const id of ids) {
     els[id.replace(/-([a-z])/g, (_, c) => c.toUpperCase())] = document.getElementById(id);
@@ -2179,6 +2180,293 @@ function requestBackupImport(file) {
   });
 }
 
+async function openSettingsModal() {
+  closeSidebar();
+  try {
+    state.status = await api('/api/status');
+  } catch {
+    // Keep the cached status when the refresh fails.
+  }
+  const status = state.status || {};
+  const me = status.telegram?.me || null;
+  const demo = Boolean(status.demo);
+  const authorized = Boolean(status.telegram?.authorized);
+  const fullName = me
+    ? [me.firstName, me.lastName].filter(Boolean).join(' ') || me.username || 'Telegram'
+    : '';
+  const initials = fullName
+    .split(/\s+/)
+    .slice(0, 2)
+    .map((part) => part[0] || '')
+    .join('')
+    .toUpperCase() || 'T';
+  const stats = status.stats || {};
+  const kinds = Array.isArray(stats.kinds) ? stats.kinds : [];
+  const totalSize = Number(stats.totalSize || 0);
+  const kindRows = kinds
+    .map((item) => {
+      const pct = totalSize > 0 ? Math.round((Number(item.size || 0) / totalSize) * 100) : 0;
+      return `
+        <div class="settings-kind-row">
+          <span class="settings-kind-name">${ic(kindIcon({ kind: item.kind }))} ${escapeHtml(item.kind)}</span>
+          <span class="settings-kind-size">${escapeHtml(fileCount(Number(item.files || 0)))} · ${formatBytes(item.size)}</span>
+          <div class="settings-kind-bar"><span style="width:${Math.max(pct, item.size > 0 ? 2 : 0)}%"></span></div>
+        </div>
+      `;
+    })
+    .join('');
+  openModalContainer(`
+    <div class="modal-card wide settings-modal" role="dialog" aria-modal="true" aria-labelledby="modal-title">
+      <div class="modal-head">
+        <div class="modal-icon">${ic('settings')}</div>
+        <div class="modal-title-wrap">
+          <h2 class="modal-title" id="modal-title">${escapeHtml(t('settings.title'))}</h2>
+        </div>
+        <button class="icon-btn" type="button" data-modal-close aria-label="${escapeHtml(t('action.close'))}">${ic('close')}</button>
+      </div>
+      <div class="modal-body settings-body">
+        <section class="settings-section">
+          <h3 class="settings-section-title">${escapeHtml(t('settings.securityTitle'))}</h3>
+          <form id="change-password-form" class="form-stack" novalidate>
+            <div class="form-field">
+              <label for="settings-current-password">${escapeHtml(t('settings.currentPassword'))}</label>
+              <input id="settings-current-password" class="input" type="password" autocomplete="current-password" />
+            </div>
+            <div class="settings-two-col">
+              <div class="form-field">
+                <label for="settings-new-password">${escapeHtml(t('settings.newPassword'))}</label>
+                <input id="settings-new-password" class="input" type="password" autocomplete="new-password" />
+              </div>
+              <div class="form-field">
+                <label for="settings-confirm-password">${escapeHtml(t('setup.repeatLabel'))}</label>
+                <input id="settings-confirm-password" class="input" type="password" autocomplete="new-password" />
+              </div>
+            </div>
+            <div id="settings-password-error" class="form-error hidden"></div>
+            <div class="settings-actions-row">
+              <button class="primary-btn" type="submit" id="change-password-submit">${ic('key')} ${escapeHtml(t('action.save'))}</button>
+              <button class="secondary-btn" type="button" id="logout-others-btn">${ic('logout')} ${escapeHtml(t('settings.logoutOthers'))}</button>
+            </div>
+          </form>
+        </section>
+        <section class="settings-section">
+          <h3 class="settings-section-title">${escapeHtml(t('settings.appearanceTitle'))}</h3>
+          <div class="settings-grid-2">
+            <div class="form-field">
+              <span class="settings-field-label">${escapeHtml(t('sidebar.themeTitle'))}</span>
+              <div class="settings-segmented">
+                <button class="settings-choice ${state.theme === 'dark' ? 'active' : ''}" type="button" data-settings-theme="dark">${ic('moon')} ${escapeHtml(t('settings.themeDark'))}</button>
+                <button class="settings-choice ${state.theme === 'light' ? 'active' : ''}" type="button" data-settings-theme="light">${ic('sun')} ${escapeHtml(t('settings.themeLight'))}</button>
+              </div>
+            </div>
+            <div class="form-field">
+              <label for="settings-language-select">${escapeHtml(t('language.label'))}</label>
+              <select id="settings-language-select" class="select">${languageOptionsHtml(getLanguage())}</select>
+            </div>
+            <div class="form-field">
+              <label for="settings-view-select">${escapeHtml(t('settings.defaultView'))}</label>
+              <select id="settings-view-select" class="select">
+                <option value="grid" ${state.view === 'grid' ? 'selected' : ''}>${escapeHtml(t('header.viewGrid'))}</option>
+                <option value="list" ${state.view === 'list' ? 'selected' : ''}>${escapeHtml(t('header.viewList'))}</option>
+              </select>
+            </div>
+          </div>
+        </section>
+        <section class="settings-section">
+          <h3 class="settings-section-title">${escapeHtml(t('settings.telegramTitle'))}</h3>
+          <div class="settings-account-row">
+            <div class="settings-account-info">
+              ${me ? `<span class="avatar">${escapeHtml(initials)}</span>` : ''}
+              <span>${escapeHtml(
+                me
+                  ? t('settings.connectedAs', { name: fullName })
+                  : t('settings.notConnected'),
+              )}</span>
+              ${demo ? `<span class="folder-badge">DEMO</span>` : ''}
+            </div>
+            <div class="settings-actions-row">
+              ${authorized ? `<button class="secondary-btn" type="button" id="settings-reconnect-btn">${ic('refresh')} ${escapeHtml(t('settings.reconnect'))}</button>` : ''}
+              ${authorized && !demo ? `<button class="secondary-btn" type="button" id="settings-disconnect-btn">${ic('disconnect')} ${escapeHtml(t('sidebar.disconnectTitle'))}</button>` : ''}
+            </div>
+          </div>
+        </section>
+        <section class="settings-section">
+          <h3 class="settings-section-title">${escapeHtml(t('settings.dataTitle'))}</h3>
+          <div class="settings-stats-grid">
+            <div class="settings-stat">${t('folder.count', { count: `<strong>${Number(stats.folders || 0)}</strong>` })}</div>
+            <div class="settings-stat">${t('file.count', { count: `<strong>${Number(stats.files || 0)}</strong>` })}</div>
+            <div class="settings-stat">${escapeHtml(t('sidebar.statsTotal', { size: formatBytes(totalSize) }))}</div>
+          </div>
+          <div class="section-label">${escapeHtml(t('settings.breakdownTitle'))}</div>
+          <div class="settings-breakdown">${kindRows || `<span class="hint">—</span>`}</div>
+          <div class="settings-actions-row">
+            <button class="secondary-btn" type="button" id="settings-backup-btn">${ic('database')} ${escapeHtml(t('sidebar.backupTitle'))}</button>
+            <button class="secondary-btn" type="button" id="settings-archive-btn">${ic('archive')} ${escapeHtml(t('sidebar.archiveAllTitle'))}</button>
+            <button class="secondary-btn" type="button" id="settings-sync-btn">${ic('refresh')} ${escapeHtml(t('sidebar.syncAllTitle'))}</button>
+          </div>
+        </section>
+        <section class="settings-section">
+          <h3 class="settings-section-title">${escapeHtml(t('share.existingTitle'))}</h3>
+          <div id="settings-shares" class="settings-shares">
+            <div class="loading-inline compact"><span class="spinner"></span></div>
+          </div>
+        </section>
+      </div>
+      <div class="modal-actions">
+        <button class="secondary-btn" type="button" data-modal-close>${escapeHtml(t('action.close'))}</button>
+      </div>
+    </div>
+  `);
+
+  let settingsShares = [];
+  const sharesEl = $('#settings-shares');
+  const loadSettingsShares = async () => {
+    if (!sharesEl?.isConnected) return;
+    try {
+      const data = await api('/api/shares');
+      if (!sharesEl.isConnected) return;
+      settingsShares = data.shares || [];
+      sharesEl.innerHTML = settingsShares.length
+        ? settingsShares.map(shareRowMarkup).join('')
+        : `<p class="share-empty">${escapeHtml(t('settings.shareEmpty'))}</p>`;
+    } catch (error) {
+      if (!sharesEl.isConnected) return;
+      sharesEl.innerHTML = `<div class="form-error">${ic('alert')}<span>${escapeHtml(error.message)}</span></div>`;
+    }
+  };
+  sharesEl?.addEventListener('click', async (event) => {
+    const row = event.target.closest('[data-share-id]');
+    if (!row) return;
+    const share = settingsShares.find((item) => item.id === row.dataset.shareId);
+    if (!share) return;
+    if (event.target.closest('[data-share-copy]')) {
+      const copied = await copyText(share.url || '');
+      if (copied) toast(t('share.copied'), 'success');
+      return;
+    }
+    if (event.target.closest('[data-share-revoke]')) {
+      openShareRevokeConfirm(share, loadSettingsShares);
+    }
+  });
+  loadSettingsShares();
+
+  $('#change-password-form')?.addEventListener('submit', async (event) => {
+    event.preventDefault();
+    const errorBox = $('#settings-password-error');
+    const showError = (message) => {
+      if (!errorBox) return;
+      errorBox.classList.remove('hidden');
+      errorBox.innerHTML = `${ic('alert')}<span>${escapeHtml(message)}</span>`;
+    };
+    errorBox?.classList.add('hidden');
+    const currentPassword = $('#settings-current-password').value;
+    const newPassword = $('#settings-new-password').value;
+    const confirmPassword = $('#settings-confirm-password').value;
+    if (newPassword.length < 8) {
+      showError(t('setup.errShort'));
+      return;
+    }
+    if (newPassword !== confirmPassword) {
+      showError(t('setup.errMismatch'));
+      return;
+    }
+    const button = $('#change-password-submit');
+    const original = button.innerHTML;
+    button.disabled = true;
+    button.innerHTML = `<span class="spinner"></span> ${escapeHtml(t('action.processing'))}`;
+    try {
+      await api('/api/auth/password', {
+        method: 'POST',
+        body: { currentPassword, newPassword },
+      });
+      $('#change-password-form')?.reset();
+      toast(t('settings.passwordUpdated'), 'success');
+    } catch (error) {
+      showError(
+        error.code === 'INVALID_CURRENT_PASSWORD'
+          ? t('settings.passwordInvalidCurrent')
+          : error.message || t('modal.failed'),
+      );
+    } finally {
+      button.disabled = false;
+      button.innerHTML = original;
+    }
+  });
+
+  $('#logout-others-btn')?.addEventListener('click', () => {
+    openConfirmModal({
+      title: t('settings.logoutOthers'),
+      message: t('settings.logoutOthersConfirm'),
+      confirmLabel: t('settings.logoutOthers'),
+      danger: false,
+      iconName: 'logout',
+      onConfirm: async () => {
+        await api('/api/auth/logout-others', { method: 'POST' });
+        toast(t('settings.logoutOthersDone'), 'success');
+      },
+    });
+  });
+
+  $$('[data-settings-theme]', els.modalRoot).forEach((button) => {
+    button.addEventListener('click', () => {
+      setTheme(button.dataset.settingsTheme === 'light' ? 'light' : 'dark');
+      $$('[data-settings-theme]', els.modalRoot).forEach((item) => {
+        item.classList.toggle('active', item === button);
+      });
+    });
+  });
+
+  $('#settings-language-select')?.addEventListener('change', (event) => {
+    if (event.target.value && setLanguage(event.target.value)) {
+      window.location.reload();
+    }
+  });
+
+  $('#settings-view-select')?.addEventListener('change', (event) => {
+    state.view = event.target.value === 'list' ? 'list' : 'grid';
+    saveLocal('view', state.view);
+    updateHeader();
+    renderContent();
+  });
+
+  $('#settings-reconnect-btn')?.addEventListener('click', async (event) => {
+    const button = event.currentTarget;
+    const original = button.innerHTML;
+    button.disabled = true;
+    button.innerHTML = `<span class="spinner"></span> ${escapeHtml(t('action.processing'))}`;
+    try {
+      const result = await api('/api/telegram/reconnect', { method: 'POST' });
+      state.status = result.status || state.status;
+      updateAccountBox();
+      toast(t('toast.telegramConnected'), 'success');
+      closeModal();
+    } catch (error) {
+      toast(error.message, 'error');
+      button.disabled = false;
+      button.innerHTML = original;
+    }
+  });
+
+  $('#settings-disconnect-btn')?.addEventListener('click', () => {
+    closeModal();
+    els.disconnectTelegramBtn.click();
+  });
+
+  $('#settings-backup-btn')?.addEventListener('click', () => {
+    openBackupModal();
+  });
+
+  $('#settings-archive-btn')?.addEventListener('click', () => {
+    closeModal();
+    els.archiveFoldersBtn.click();
+  });
+
+  $('#settings-sync-btn')?.addEventListener('click', () => {
+    closeModal();
+    els.syncAllBtn.click();
+  });
+}
+
 function openBackupModal() {
   closeSidebar();
   openModalContainer(`
@@ -3720,6 +4008,7 @@ async function syncAllFolders() {
 // ---------------------------------------------------------------------------
 
 function bindEvents() {
+  els.settingsBtn.addEventListener('click', openSettingsModal);
   els.backupBtn.addEventListener('click', openBackupModal);
 
   els.themeToggleBtn.addEventListener('click', () => {

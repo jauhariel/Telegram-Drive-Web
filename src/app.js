@@ -774,6 +774,17 @@ export function createApp({
     }),
   );
 
+  app.get('/api/shares', (req, res) => {
+    const shares = store
+      .listActiveShares()
+      .filter((share) => {
+        const folder = store.getFolder(share.folderId);
+        return Boolean(folder?.available && store.getFile(share.folderId, share.messageId));
+      })
+      .map((share) => shareAdminPayload(req, share));
+    res.json({ shares });
+  });
+
   app.delete(
     '/api/shares/:shareId',
     asyncHandler(async (req, res) => {
