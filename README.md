@@ -173,6 +173,22 @@ Put Nginx/Caddy with TLS in front of `127.0.0.1:8787`. If the reverse proxy does
 `Origin`/`Host` headers correctly, set `PUBLIC_URL` to the public URL so the CSRF check keeps
 matching. Set `COOKIE_SECURE=true` for HTTPS.
 
+If you upload large files, make sure every layer in front of the app allows the same size as
+`MAX_UPLOAD_BYTES` (default 2 GB):
+
+- **Cloudflare proxied DNS** limits request bodies to 100 MB on Free/Pro plans (200 MB Business,
+  500 MB Enterprise). Use a DNS-only (grey cloud) subdomain for uploads, or keep uploads below the
+  Cloudflare limit.
+- **Caddy** has no default body limit; remove or raise any `request_body { max_size ... }` block.
+- **Nginx** defaults to a 1 MB body limit. Set:
+  ```nginx
+  client_max_body_size 2000m;
+  proxy_request_buffering off;
+  proxy_read_timeout 3600s;
+  ```
+- A stalled upload at a low percentage means the browser-to-server transfer stopped before Telegram
+  was reached; check the browser Network panel for `413`/`524` responses and the reverse proxy logs.
+
 ### Running locally / trying it out
 
 ```bash

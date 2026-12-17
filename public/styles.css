@@ -2410,6 +2410,18 @@ html[data-theme="light"] .preview-modal .modal-body {
   color: var(--success);
 }
 
+.upload-item-bytes {
+  margin-top: 4px;
+  font-size: 10px;
+  color: var(--muted);
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.upload-item-bytes:empty {
+  display: none;
+}
+
 .progress-track {
   height: 4px;
   margin-top: 6px;

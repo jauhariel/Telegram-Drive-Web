@@ -3213,21 +3213,41 @@ function createUploadItem(name) {
       <span class="upload-item-status">${escapeHtml(t('upload.waiting'))}</span>
     </div>
     <div class="progress-track"><div class="progress-fill"></div></div>
+    <div class="upload-item-bytes"></div>
   `;
   list.appendChild(item);
   const status = item.querySelector('.upload-item-status');
   const fill = item.querySelector('.progress-fill');
+  const bytes = item.querySelector('.upload-item-bytes');
+  let totalBytes = 0;
+  let uploadedBytes = 0;
+  const renderBytes = () => {
+    bytes.textContent = totalBytes
+      ? `${formatBytes(uploadedBytes)} / ${formatBytes(totalBytes)}`
+      : '';
+  };
   return {
-    setProgress(ratio, label = '') {
+    setProgress(ratio, label = '', uploaded = null, total = null) {
+      if (Number.isFinite(total) && total > 0) totalBytes = total;
+      if (Number.isFinite(uploaded) && uploaded >= 0) {
+        uploadedBytes = totalBytes ? Math.min(totalBytes, uploaded) : uploaded;
+      }
       const pct = Math.round(Math.max(0, Math.min(1, ratio)) * 100);
       fill.style.width = `${pct}%`;
       status.textContent = label ? `${label} · ${pct}%` : `${pct}%`;
+      renderBytes();
     },
     setStatus(text, mode = '') {
       status.textContent = text;
       item.classList.toggle('done', mode === 'done');
       item.classList.toggle('error', mode === 'error');
-      if (mode === 'done') fill.style.width = '100%';
+      if (mode === 'done') {
+        fill.style.width = '100%';
+        if (totalBytes) {
+          uploadedBytes = totalBytes;
+          renderBytes();
+        }
+      }
     },
   };
 }
@@ -3248,12 +3268,36 @@ function uploadOne(file, folderId, itemApi) {
     const uploadId = createUploadId();
     let finished = false;
     let pollTimer = null;
+    let stallTimer = null;
     let serverPhaseActive = false;
+
+    const clearStallTimer = () => {
+      if (stallTimer) clearTimeout(stallTimer);
+      stallTimer = null;
+    };
 
     const stopProgress = () => {
       finished = true;
       if (pollTimer) clearTimeout(pollTimer);
       pollTimer = null;
+      clearStallTimer();
+    };
+
+    const xhr = new XMLHttpRequest();
+
+    const armStallTimer = () => {
+      if (finished || serverPhaseActive) return;
+      clearStallTimer();
+      stallTimer = setTimeout(() => {
+        if (finished || serverPhaseActive) return;
+        stopProgress();
+        try {
+          xhr.abort();
+        } catch {
+          // Ignore abort errors; the upload is reported as stalled.
+        }
+        reject(new ApiError(t('upload.stalled'), 'UPLOAD_STALLED', 0));
+      }, 90_000);
     };
 
     const pollProgress = async () => {
@@ -3272,12 +3316,16 @@ function uploadOne(file, folderId, itemApi) {
         if (response.ok) {
           const data = await response.json();
           if (finished) return;
+          if (!serverPhaseActive) armStallTimer();
           if (data.phase === 'telegram' || data.phase === 'finalizing' || data.phase === 'done') {
             serverPhaseActive = true;
+            clearStallTimer();
             const ratio = Math.min(0.99, Math.max(0, Number(data.ratio) || 0));
             itemApi.setProgress(
               ratio,
               t(data.phase === 'finalizing' ? 'upload.phaseFinalizing' : 'upload.phaseTelegram'),
+              Number(data.uploaded) || 0,
+              Number(data.total) || Number(file.size || 0),
             );
           }
         }
@@ -3287,17 +3335,22 @@ function uploadOne(file, folderId, itemApi) {
       if (!finished) pollTimer = setTimeout(pollProgress, 450);
     };
 
-    const xhr = new XMLHttpRequest();
     xhr.open('POST', `/api/folders/${encodeURIComponent(folderId)}/upload`);
     xhr.withCredentials = true;
     xhr.setRequestHeader('X-Upload-Id', uploadId);
-    itemApi.setProgress(0, t('upload.phaseSending'));
+    const fileSize = Number(file.size || 0);
+    itemApi.setProgress(0, t('upload.phaseSending'), 0, fileSize);
+    armStallTimer();
     xhr.upload.onprogress = (event) => {
-      if (finished || serverPhaseActive || !event.lengthComputable) return;
+      if (finished || serverPhaseActive) return;
+      armStallTimer();
+      if (!event.lengthComputable) return;
       const ratio = event.loaded / event.total;
       itemApi.setProgress(
         Math.min(0.99, ratio),
         ratio >= 0.995 ? t('upload.phaseWaiting') : t('upload.phaseSending'),
+        Math.round(ratio * fileSize),
+        fileSize,
       );
     };
     xhr.onerror = () => {

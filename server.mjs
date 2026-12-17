@@ -75,6 +75,10 @@ async function main() {
     console.log(`  Mode:      ${config.demoMode ? 'demo (no Telegram connection)' : 'Telegram MTProto'}`);
     if (restoredFromBackup) console.log('  Restore:   applied pending backup');
   });
+  // Allow large uploads on slow connections (the app accepts up to 2 GB).
+  server.requestTimeout = 2 * 60 * 60 * 1000;
+  server.headersTimeout = 60_000;
+  server.keepAliveTimeout = 65_000;
 }
 
 process.on('SIGINT', () => shutdown('SIGINT'));
