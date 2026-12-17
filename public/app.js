@@ -902,6 +902,40 @@ function folderDirectStats() {
   return stats;
 }
 
+function overviewFolderStats() {
+  const folders = state.folders;
+  const known = new Set(folders.map((folder) => folder.id));
+  const children = new Map();
+  for (const folder of folders) {
+    if (!folder.parentId || !known.has(folder.parentId)) continue;
+    if (!children.has(folder.parentId)) children.set(folder.parentId, []);
+    children.get(folder.parentId).push(folder);
+  }
+  const stats = new Map();
+  const compute = (folder, stack) => {
+    if (stats.has(folder.id)) return stats.get(folder.id);
+    if (stack.has(folder.id)) return { files: 0, size: 0, subfolders: 0, items: 0 };
+    stack.add(folder.id);
+    let files = Number(folder.fileCount || 0);
+    let size = Number(folder.totalSize || 0);
+    let subfolders = 0;
+    for (const child of children.get(folder.id) || []) {
+      if (stack.has(child.id)) continue;
+      subfolders += 1;
+      const childStats = compute(child, stack);
+      files += childStats.files;
+      size += childStats.size;
+      subfolders += childStats.subfolders;
+    }
+    stack.delete(folder.id);
+    const result = { files, size, subfolders, items: files + subfolders };
+    stats.set(folder.id, result);
+    return result;
+  };
+  for (const folder of folders) compute(folder, new Set());
+  return stats;
+}
+
 function searchFolderMatches() {
   const term = state.search.trim().toLocaleLowerCase(getLanguage());
   if (!term) return [];
@@ -1115,7 +1149,6 @@ function updateHeader() {
   const canManageFolder = !overview && folder && folder.kind !== 'home' && !hasSearch;
   els.deleteFolderBtn.classList.toggle('hidden', !canManageFolder);
   els.renameFolderBtn.classList.toggle('hidden', !canManageFolder);
-  els.newFolderInlineBtn.classList.toggle('hidden', overview || !folder);
   const parent = parentFolderOf(folder);
   const backLabel = overview ? t('overview.title') : parent?.name || t('overview.title');
   els.backToFoldersBtn.innerHTML = `${ic('chevronLeft')} ${escapeHtml(backLabel)}`;
@@ -1646,7 +1679,7 @@ function renderOverviewContent() {
     `;
     return;
   }
-  const statsMap = folderDirectStats();
+  const statsMap = overviewFolderStats();
   const visibleFolders = topFolders.filter((folder) => {
     const stats = statsMap.get(folder.id) || { files: 0, subfolders: 0, items: 0 };
     if (state.folderFilter === 'files') return stats.files > 0;
@@ -3010,7 +3043,7 @@ function bindEvents() {
 
   els.newFolderInlineBtn.addEventListener('click', () => {
     const folder = activeFolder();
-    if (folder) openNewFolderModal(folder.id);
+    openNewFolderModal(folder ? folder.id : '');
   });
 
   els.menuBtn.addEventListener('click', openSidebar);
