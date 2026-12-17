@@ -229,10 +229,10 @@ async function runJourney(baseUrl) {
   payload = await session.expectJson('/api/overview', 200);
   assert.equal(payload.folders.length, 4);
   const documentsOverview = payload.folders.find((folder) => folder.id === '1001');
-  assert.equal(documentsOverview.recentFiles.length, 4);
-  assert.ok(documentsOverview.recentFiles.every((file) => file.folderId === '1001'));
-  assert.equal(payload.folders.find((folder) => folder.id === 'home').recentFiles.length, 3);
-  pass('folder overview lists folders with recent files');
+  assert.equal(documentsOverview.name, 'Documents');
+  assert.equal(documentsOverview.fileCount, 5);
+  assert.ok(payload.folders.every((folder) => !('recentFiles' in folder)));
+  pass('folder overview lists folders with counts and no file previews');
 
   payload = await session.expectJson('/api/folders/1001/files?sort=name&order=asc', 200);
   assert.equal(payload.total, 5);

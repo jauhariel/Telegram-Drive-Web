@@ -145,8 +145,6 @@ const state = {
   auth: null,
   status: null,
   folders: [],
-  overviewFolders: [],
-  overviewFileMap: new Map(),
   sync: null,
   activeFolderId: loadLocal('active_folder', OVERVIEW_ID),
   activeSync: null,
@@ -183,8 +181,8 @@ function cacheElements() {
     'sort-select', 'sort-order-btn', 'view-toggle-btn', 'refresh-btn', 'upload-btn',
     'sync-banner', 'drop-overlay', 'drop-target-label', 'content-area', 'pagination',
     'modal-root', 'upload-drawer', 'toast-root', 'file-input', 'back-to-folders-btn',
-    'file-controls', 'folder-breadcrumb', 'new-subfolder-btn', 'archive-folders-btn',
-    'language-select', 'auth-language-select',
+    'file-controls', 'folder-breadcrumb', 'new-subfolder-btn', 'new-folder-inline-btn',
+    'archive-folders-btn', 'language-select', 'auth-language-select',
   ];
   for (const id of ids) {
     els[id.replace(/-([a-z])/g, (_, c) => c.toUpperCase())] = document.getElementById(id);
@@ -878,6 +876,59 @@ function directSubfolders(folderId) {
   return state.folders.filter((folder) => folder.parentId === folderId);
 }
 
+function topLevelFolders(folders = state.folders) {
+  const known = new Set(folders.map((folder) => folder.id));
+  return folders.filter((folder) => !folder.parentId || !known.has(folder.parentId));
+}
+
+function folderTreeStats() {
+  const folders = state.folders;
+  const known = new Set(folders.map((folder) => folder.id));
+  const children = new Map();
+  for (const folder of folders) {
+    if (!folder.parentId || !known.has(folder.parentId)) continue;
+    if (!children.has(folder.parentId)) children.set(folder.parentId, []);
+    children.get(folder.parentId).push(folder);
+  }
+  const stats = new Map();
+  const compute = (folder, stack) => {
+    if (stats.has(folder.id)) return stats.get(folder.id);
+    if (stack.has(folder.id)) return { files: 0, size: 0, subfolders: 0, items: 0 };
+    stack.add(folder.id);
+    let files = Number(folder.fileCount || 0);
+    let size = Number(folder.totalSize || 0);
+    let subfolders = 0;
+    for (const child of children.get(folder.id) || []) {
+      if (stack.has(child.id)) continue;
+      subfolders += 1;
+      const childStats = compute(child, stack);
+      files += childStats.files;
+      size += childStats.size;
+      subfolders += childStats.subfolders;
+    }
+    stack.delete(folder.id);
+    const result = { files, size, subfolders, items: files + subfolders };
+    stats.set(folder.id, result);
+    return result;
+  };
+  for (const folder of folders) compute(folder, new Set());
+  return stats;
+}
+
+function searchFolderMatches() {
+  const term = state.search.trim().toLocaleLowerCase(getLanguage());
+  if (!term) return [];
+  const overviewMode = state.activeFolderId === OVERVIEW_ID;
+  const folder = activeFolder();
+  const scopeAll = overviewMode || state.searchScope === 'all';
+  const pool = scopeAll ? state.folders : folder ? directSubfolders(folder.id) : [];
+  return pool
+    .filter((item) =>
+      String(item.name || '').toLocaleLowerCase(getLanguage()).includes(term),
+    )
+    .sort((a, b) => String(a.name || '').localeCompare(String(b.name || ''), getLanguage()));
+}
+
 function folderTreeOptions(selectedId = '') {
   const folders = state.folders;
   const children = new Map();
@@ -934,6 +985,7 @@ async function refreshFolders() {
 
 function renderSidebar() {
   const folders = state.folders;
+  const statsMap = folderTreeStats();
   const totalFiles = folders.reduce((sum, folder) => sum + Number(folder.fileCount || 0), 0);
   const totalSize = folders.reduce((sum, folder) => sum + Number(folder.totalSize || 0), 0);
   const overviewActive = state.activeFolderId === OVERVIEW_ID;
@@ -974,6 +1026,8 @@ function renderSidebar() {
         const syncing = Boolean(folder.sync?.syncing);
         const error = folder.sync?.state === 'error';
         const nested = depth > 0;
+        const stats = statsMap.get(folder.id);
+        const itemCount = stats ? stats.items : Number(folder.fileCount || 0);
         return `
           <button type="button" class="folder-item ${active ? 'active' : ''} ${nested ? 'is-nested' : ''}" style="padding-inline-start:${8 + depth * 15}px" data-folder-id="${escapeHtml(folder.id)}" title="${escapeHtml(folder.name)}">
             <span class="folder-icon" style="--hue:${folderHue(folder)}">${ic(isHome ? 'home' : 'folder')}</span>
@@ -981,7 +1035,7 @@ function renderSidebar() {
               <span class="folder-name">${escapeHtml(folder.name)}</span>
               <span class="folder-sub">${escapeHtml(sub)}${error ? escapeHtml(t('sidebar.syncFailedSuffix')) : ''}</span>
             </span>
-            ${syncing ? `<span class="spinner folder-sync" aria-label="${escapeHtml(t('sidebar.syncingAria'))}"></span>` : `<span class="folder-count">${Number(folder.fileCount || 0)}</span>`}
+            ${syncing ? `<span class="spinner folder-sync" aria-label="${escapeHtml(t('sidebar.syncingAria'))}"></span>` : `<span class="folder-count">${itemCount}</span>`}
           </button>
         ` + renderTree(folder.id, depth + 1, seen);
       })
@@ -1046,7 +1100,10 @@ function updateHeader() {
   const totalSize = state.folders.reduce((sum, item) => sum + Number(item.totalSize || 0), 0);
   const metaParts = [];
   if (hasSearch) {
-    metaParts.push(t('header.searchResults', { count: state.total, query: state.search }));
+    const folderMatches = searchFolderMatches().length;
+    metaParts.push(
+      t('header.searchResults', { count: state.total + folderMatches, query: state.search }),
+    );
   } else if (overview) {
     metaParts.push(folderCount(state.folders.length));
     metaParts.push(fileCount(totalFiles));
@@ -1054,8 +1111,11 @@ function updateHeader() {
     const syncingFolders = state.folders.filter((item) => item.sync?.syncing).length;
     if (syncingFolders > 0) metaParts.push(t('header.syncingFolders', { count: syncingFolders }));
   } else if (folder) {
-    metaParts.push(fileCount(Number(folder.fileCount || 0)));
-    metaParts.push(formatBytes(folder.totalSize));
+    const stats = folderTreeStats().get(folder.id);
+    const childCount = directSubfolders(folder.id).length;
+    metaParts.push(fileCount(stats?.files ?? Number(folder.fileCount || 0)));
+    metaParts.push(formatBytes(stats?.size ?? folder.totalSize));
+    if (childCount) metaParts.push(subfolderCount(childCount));
   }
   if (folder && !overview && !hasSearch) {
     if (activeJob?.syncing) metaParts.push(t('header.indexing'));
@@ -1070,6 +1130,7 @@ function updateHeader() {
     overview || !folder || folder.kind === 'home' || hasSearch,
   );
   els.newSubfolderBtn.classList.toggle('hidden', overview || !folder);
+  els.newFolderInlineBtn.classList.toggle('hidden', overview || !folder);
   const parent = parentFolderOf(folder);
   const backLabel = overview ? t('overview.title') : parent?.name || t('overview.title');
   els.backToFoldersBtn.innerHTML = `${ic('chevronLeft')} ${escapeHtml(backLabel)}`;
@@ -1186,15 +1247,7 @@ async function loadFiles({ silent = false } = {}) {
     try {
       const data = await api('/api/overview');
       if (seq !== state.loadSeq) return;
-      const folders = data.folders || [];
-      state.overviewFolders = folders;
-      state.overviewFileMap = new Map();
-      for (const folder of folders) {
-        for (const file of folder.recentFiles || []) {
-          state.overviewFileMap.set(file.key, file);
-        }
-      }
-      state.folders = folders.map(({ recentFiles, ...folder }) => folder);
+      state.folders = data.folders || [];
       state.sync = data.sync || state.sync;
       state.files = [];
       state.fileMap = new Map();
@@ -1408,17 +1461,33 @@ function renderSkeleton() {
   return `<div class="skeleton-grid">${cards}</div>`;
 }
 
-function renderSubfoldersSection(folders) {
+function renderFolderCollection(folders, { label, showPath = false } = {}) {
+  const statsMap = folderTreeStats();
   const cards = folders
     .map((folder) => {
       const syncing = Boolean(folder.sync?.syncing);
-      const childCount = directSubfolders(folder.id).length;
+      const stats = statsMap.get(folder.id) || {
+        files: Number(folder.fileCount || 0),
+        size: Number(folder.totalSize || 0),
+        subfolders: 0,
+      };
+      const metaParts = [];
+      if (showPath) {
+        const path = folderAncestors(folder)
+          .slice(0, -1)
+          .map((item) => item.name)
+          .join(' / ');
+        if (path) metaParts.push(path);
+      }
+      metaParts.push(fileCount(stats.files));
+      metaParts.push(formatBytes(stats.size));
+      if (stats.subfolders) metaParts.push(subfolderCount(stats.subfolders));
       return `
-        <button type="button" class="subfolder-card" data-open-folder="${escapeHtml(folder.id)}">
+        <button type="button" class="subfolder-card" data-open-folder="${escapeHtml(folder.id)}" title="${escapeHtml(folder.name)}">
           <span class="folder-icon" style="--hue:${folderHue(folder)}">${ic(folder.kind === 'home' ? 'home' : 'folder')}</span>
           <span class="subfolder-info">
             <span class="subfolder-name">${escapeHtml(folder.name)}</span>
-            <span class="subfolder-meta">${escapeHtml(fileCount(Number(folder.fileCount || 0)))} · ${formatBytes(folder.totalSize)}${childCount ? ` · ${escapeHtml(subfolderCount(childCount))}` : ''}</span>
+            <span class="subfolder-meta">${escapeHtml(metaParts.join(' · '))}</span>
           </span>
           ${syncing ? '<span class="spinner"></span>' : ''}
           <span class="folder-open-icon">${ic('chevronRight')}</span>
@@ -1426,12 +1495,19 @@ function renderSubfoldersSection(folders) {
       `;
     })
     .join('');
+  const viewClass = state.view === 'list' ? 'subfolder-list' : 'subfolder-grid';
   return `
     <section class="subfolder-section">
-      <div class="section-label">${escapeHtml(t('subfolders.label', { count: folders.length }))}</div>
-      <div class="subfolder-grid">${cards}</div>
+      <div class="section-label">${escapeHtml(label)}</div>
+      <div class="${viewClass}">${cards}</div>
     </section>
   `;
+}
+
+function renderSubfoldersSection(folders) {
+  return renderFolderCollection(folders, {
+    label: t('subfolders.label', { count: folders.length }),
+  });
 }
 
 function renderContent() {
@@ -1447,10 +1523,17 @@ function renderContent() {
   const searching = Boolean(term);
   const childFolders = folder && !searching ? directSubfolders(folder.id) : [];
   const subfoldersHtml = childFolders.length ? renderSubfoldersSection(childFolders) : '';
+  const folderMatches = searching ? searchFolderMatches() : [];
+  const folderResultsHtml = folderMatches.length && state.page === 1
+    ? renderFolderCollection(folderMatches, {
+        label: t('search.foldersLabel', { count: folderMatches.length }),
+        showPath: searchingAll,
+      })
+    : '';
 
   if (state.loading && state.files.length === 0) {
     els.contentArea.innerHTML = `
-      ${subfoldersHtml}
+      ${subfoldersHtml}${folderResultsHtml}
       <div class="loading-inline"><span class="spinner"></span><span>${escapeHtml(activeSyncing ? t('content.loadingIndexing') : t('content.loadingFiles'))}</span></div>
       ${renderSkeleton()}
     `;
@@ -1487,13 +1570,24 @@ function renderContent() {
       const noMatchBody = searchingAll
         ? t('content.noMatchAll', { term })
         : t('content.noMatchFolder', { term, folder: folder?.name || '' });
-      els.contentArea.innerHTML = `
-        <div class="empty-state">
-          <span class="empty-icon">${ic('search')}</span>
-          <h2>${escapeHtml(t('content.noMatchTitle'))}</h2>
-          <p>${escapeHtml(noMatchBody)}</p>
-        </div>
-      `;
+      if (folderMatches.length) {
+        els.contentArea.innerHTML = `
+          ${folderResultsHtml}
+          <div class="empty-state compact">
+            <span class="empty-icon">${ic('search')}</span>
+            <h2>${escapeHtml(t('content.noMatchTitle'))}</h2>
+            <p>${escapeHtml(noMatchBody)}</p>
+          </div>
+        `;
+      } else {
+        els.contentArea.innerHTML = `
+          <div class="empty-state">
+            <span class="empty-icon">${ic('search')}</span>
+            <h2>${escapeHtml(t('content.noMatchTitle'))}</h2>
+            <p>${escapeHtml(noMatchBody)}</p>
+          </div>
+        `;
+      }
       return;
     }
     if (childFolders.length) {
@@ -1520,15 +1614,16 @@ function renderContent() {
   }
 
   if (state.view === 'list') {
-    els.contentArea.innerHTML = `${subfoldersHtml}<div class="files-list">${state.files.map(renderListRow).join('')}</div>`;
+    els.contentArea.innerHTML = `${folderResultsHtml}${subfoldersHtml}<div class="files-list">${state.files.map(renderListRow).join('')}</div>`;
   } else {
-    els.contentArea.innerHTML = `${subfoldersHtml}<div class="files-grid">${state.files.map(renderCard).join('')}</div>`;
+    els.contentArea.innerHTML = `${folderResultsHtml}${subfoldersHtml}<div class="files-grid">${state.files.map(renderCard).join('')}</div>`;
   }
 }
 
 function renderOverviewContent() {
   const folders = state.folders;
-  if (state.loading && !state.overviewFolders.length) {
+  const visibleFolders = topLevelFolders(folders);
+  if (state.loading && !folders.length) {
     const skeletons = Array.from({ length: 3 }, () => `
       <div class="skeleton-folder-card">
         <div class="skeleton-folder-head">
@@ -1538,10 +1633,6 @@ function renderOverviewContent() {
             <div class="skeleton-line short" style="width:22%"></div>
           </div>
         </div>
-        <div class="skeleton-lines">
-          <div class="skeleton-line"></div>
-          <div class="skeleton-line short"></div>
-        </div>
       </div>
     `).join('');
     els.contentArea.innerHTML = `
@@ -1550,7 +1641,7 @@ function renderOverviewContent() {
     `;
     return;
   }
-  if (!folders.length) {
+  if (!visibleFolders.length) {
     els.contentArea.innerHTML = `
       <div class="empty-state">
         <span class="empty-icon">${ic('folder')}</span>
@@ -1561,102 +1652,51 @@ function renderOverviewContent() {
     `;
     return;
   }
-  const previews = new Map(
-    state.overviewFolders.map((folder) => [folder.id, folder.recentFiles || []]),
-  );
-  els.contentArea.innerHTML = `<div class="folder-overview-list">${folders
-    .map((folder) => renderFolderCard(folder, previews.get(folder.id) || []))
+  const statsMap = folderTreeStats();
+  els.contentArea.innerHTML = `<div class="folder-overview-list">${visibleFolders
+    .map((folder) => renderFolderCard(folder, statsMap.get(folder.id)))
     .join('')}</div>`;
 }
 
-function renderOverviewFileRow(file) {
-  const icon = kindIcon(file);
-  const safeName = escapeHtml(file.name);
-  return `
-    <div class="overview-file-row">
-      <button type="button" class="overview-file-main" data-overview-file="${escapeHtml(file.key)}" title="${safeName}">
-        <span class="overview-file-icon kind-${escapeHtml(file.kind || 'file')}">${ic(icon)}</span>
-        <span class="overview-file-name">${safeName}</span>
-        <span class="overview-file-size">${formatBytes(file.size)}</span>
-        <span class="overview-file-date">${formatDate(file.createdAt)}</span>
-      </button>
-      <button type="button" class="overview-file-dl" data-overview-download="${escapeHtml(file.key)}" title="${escapeHtml(t('action.download'))}" aria-label="${escapeHtml(t('action.download'))} ${safeName}">${ic('download')}</button>
-    </div>
-  `;
-}
-
-function renderFolderCard(folder, recentFiles) {
+function renderFolderCard(folder, stats) {
   const isHome = folder.kind === 'home';
   const syncing = Boolean(folder.sync?.syncing);
   const error = !syncing ? folder.sync?.error || folder.lastError : null;
-  const parentPath = folder.parentId
-    ? folderAncestors(folder)
-        .slice(0, -1)
-        .map((item) => item.name)
-        .join(' / ')
-    : '';
   const sub = isHome
     ? t('overview.homeSubtitle')
     : folder.isPublic && folder.username
       ? `@${folder.username}`
       : t('sidebar.privateChannel');
-  const subLabel = parentPath ? t('overview.inPath', { sub, path: parentPath }) : sub;
-  const childCount = state.folders.filter((item) => item.parentId === folder.id).length;
-  const previewRows = recentFiles.map(renderOverviewFileRow).join('');
-  const moreCount = Number(folder.fileCount || 0) - recentFiles.length;
-  let body = '';
-  if (syncing && !recentFiles.length) {
-    body += `<div class="folder-card-loading"><span class="spinner"></span> ${escapeHtml(t('overview.indexing'))}</div>`;
-  }
-  if (error) {
-    body += `
-      <div class="folder-card-error">
-        ${ic('alert')}
-        <span>${escapeHtml(error)}</span>
-        <button class="mini-btn" type="button" data-overview-sync="${escapeHtml(folder.id)}">${ic('refresh')} ${escapeHtml(t('sync.retry'))}</button>
-      </div>
-    `;
-  }
-  if (previewRows) {
-    body += `
-      <div class="folder-preview-files">
-        ${previewRows}
-        ${moreCount > 0 ? `<button class="folder-more-row" type="button" data-open-folder="${escapeHtml(folder.id)}">${escapeHtml(t('overview.moreFiles', { count: Number(folder.fileCount) }))} ${ic('chevronRight')}</button>` : ''}
-      </div>
-    `;
-  } else if (!syncing && !error) {
-    body += `
-      <div class="folder-card-empty">
-        ${childCount > 0
-          ? escapeHtml(t('overview.hasSubfolders', { count: childCount }))
-          : folder.lastIndexedAt
-            ? escapeHtml(isHome ? t('overview.emptyHome') : t('overview.emptyFolder'))
-            : escapeHtml(t('overview.notIndexed'))}
-      </div>
-    `;
-  }
+  const fileTotal = stats?.files ?? Number(folder.fileCount || 0);
+  const sizeTotal = stats?.size ?? Number(folder.totalSize || 0);
+  const subfolderTotal = stats?.subfolders ?? 0;
   const footerStatus = error
     ? t('overview.syncFailed')
-    : folder.lastIndexedAt
-      ? t('overview.updated', { time: formatRelative(folder.lastIndexedAt) })
-      : t('overview.neverIndexed');
+    : syncing
+      ? t('overview.indexing')
+      : folder.lastIndexedAt
+        ? t('overview.updated', { time: formatRelative(folder.lastIndexedAt) })
+        : t('overview.neverIndexed');
+  const errorBody = error
+    ? `<div class="folder-card-body"><div class="folder-card-error">${ic('alert')}<span>${escapeHtml(error)}</span><button class="mini-btn" type="button" data-overview-sync="${escapeHtml(folder.id)}">${ic('refresh')} ${escapeHtml(t('sync.retry'))}</button></div></div>`
+    : '';
   return `
     <article class="folder-card ${syncing ? 'is-syncing' : ''}">
       <button type="button" class="folder-card-head" data-open-folder="${escapeHtml(folder.id)}">
         <span class="folder-icon folder-card-icon" style="--hue:${folderHue(folder)}">${ic(isHome ? 'home' : 'folder')}</span>
         <span class="folder-card-title">
           <span class="folder-card-name">${escapeHtml(folder.name)}${isHome ? ' <span class="folder-badge">HOME</span>' : ''}</span>
-          <span class="folder-card-sub">${escapeHtml(subLabel)}</span>
+          <span class="folder-card-sub">${escapeHtml(sub)}</span>
         </span>
         <span class="folder-card-stats">
-          <span class="folder-stat">${t('file.count', { count: `<strong>${Number(folder.fileCount || 0)}</strong>` })}</span>
-          <span class="folder-stat">${formatBytes(folder.totalSize)}</span>
-          ${childCount > 0 ? `<span class="folder-stat">${escapeHtml(subfolderCount(childCount))}</span>` : ''}
+          <span class="folder-stat">${t('file.count', { count: `<strong>${fileTotal}</strong>` })}</span>
+          <span class="folder-stat">${formatBytes(sizeTotal)}</span>
+          ${subfolderTotal > 0 ? `<span class="folder-stat">${escapeHtml(subfolderCount(subfolderTotal))}</span>` : ''}
         </span>
         ${syncing ? `<span class="spinner folder-card-spinner" aria-label="${escapeHtml(t('sidebar.syncingAria'))}"></span>` : ''}
         <span class="folder-open-icon">${ic('chevronRight')}</span>
       </button>
-      <div class="folder-card-body">${body}</div>
+      ${errorBody}
       <div class="folder-card-foot">
         <span class="folder-card-updated">${escapeHtml(footerStatus)}</span>
         <span class="folder-card-actions">
@@ -2936,6 +2976,11 @@ function bindEvents() {
     if (folder) openNewFolderModal(folder.id);
   });
 
+  els.newFolderInlineBtn.addEventListener('click', () => {
+    const folder = activeFolder();
+    if (folder) openNewFolderModal(folder.id);
+  });
+
   els.menuBtn.addEventListener('click', openSidebar);
   els.sidebarCloseBtn.addEventListener('click', closeSidebar);
   els.sidebarOverlay.addEventListener('click', closeSidebar);
@@ -3059,19 +3104,6 @@ function bindEvents() {
     if (overviewSync) {
       event.stopPropagation();
       syncFolderById(overviewSync.dataset.overviewSync);
-      return;
-    }
-    const overviewDownload = event.target.closest('[data-overview-download]');
-    if (overviewDownload) {
-      event.stopPropagation();
-      const file = state.overviewFileMap.get(overviewDownload.dataset.overviewDownload);
-      if (file) downloadFile(file);
-      return;
-    }
-    const overviewFile = event.target.closest('[data-overview-file]');
-    if (overviewFile) {
-      const file = state.overviewFileMap.get(overviewFile.dataset.overviewFile);
-      if (file) openPreview(file);
       return;
     }
     const newSubfolder = event.target.closest('[data-new-subfolder]');

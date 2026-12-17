@@ -37,13 +37,14 @@ desktop app to stay open.
     `[telegram-drive-folder]`.
 - Persistent directory index in SQLite (`data/drive.db`) that survives restarts and can be
   resynchronized per folder or for all folders.
-- **All folders** overview page: a clickable list of every folder, including recent file previews
-  in each folder. Click a folder to open its contents, click a file to preview it, or use the back
-  button to return to the folder list.
-- **Nested subfolders**: create folders inside folders via the **+ Subfolder** button or by
-  choosing a location in the folder modal. The hierarchy is shown in the sidebar, breadcrumb, and
-  folder page (subfolders appear above the file list). The hierarchy lives in SQLite; every
-  folder/subfolder is still its own private `[TD]` channel on Telegram.
+- **All folders** overview page: a clean clickable list of top-level folders with file counts,
+  total sizes, and subfolder counts. Subfolders are hidden from this page and appear inside their
+  parent folder, but remain searchable globally.
+- **Nested subfolders**: create folders inside folders via the **Add folder** / **+ Subfolder**
+  buttons or by choosing a location in the folder modal. The hierarchy is shown in the sidebar,
+  breadcrumb, and folder page (subfolders appear above the file list and follow the grid/list
+  view toggle). The hierarchy lives in SQLite; every folder/subfolder is still its own private
+  `[TD]` channel on Telegram.
 - **Automatic archiving**: newly created channel folders are moved straight to Telegram's
   **Archived Chats** so the main chat list does not get cluttered. The archive button in the
   sidebar (**Archive all folders to Archived Chats**) also archives existing folders. Folders in

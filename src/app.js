@@ -482,12 +482,8 @@ export function createApp({
 
   app.get('/api/overview', (req, res) => {
     indexer.maybeDiscover();
-    const folders = indexer.getFoldersWithSync().map((folder) => ({
-      ...folder,
-      recentFiles: store.getRecentFiles(folder.id, 4),
-    }));
     res.json({
-      folders,
+      folders: indexer.getFoldersWithSync(),
       sync: indexer.getSyncOverview(),
       stats: store.getStats(),
     });
