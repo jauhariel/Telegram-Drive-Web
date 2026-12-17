@@ -987,13 +987,16 @@ function folderTreeOptions(selectedId = '', { includeRoot = true, excludeIds = n
     : [];
   const walk = (parentKey, depth, seen) => {
     for (const folder of children.get(parentKey) || []) {
-      if (seen.has(folder.id) || excludeIds.has(folder.id)) continue;
+      if (seen.has(folder.id)) continue;
       seen.add(folder.id);
-      const prefix = depth > 0 ? `${'— '.repeat(depth)}` : '';
-      options.push(
-        `<option value="${escapeHtml(folder.id)}" ${folder.id === selectedId ? 'selected' : ''}>${escapeHtml(prefix + folder.name)}</option>`,
-      );
-      walk(folder.id, depth + 1, seen);
+      const hidden = excludeIds.has(folder.id);
+      if (!hidden) {
+        const prefix = depth > 0 ? `${'— '.repeat(depth)}` : '';
+        options.push(
+          `<option value="${escapeHtml(folder.id)}" ${folder.id === selectedId ? 'selected' : ''}>${escapeHtml(prefix + folder.name)}</option>`,
+        );
+      }
+      walk(folder.id, hidden ? depth : depth + 1, seen);
     }
   };
   walk('__root__', 0, new Set());
@@ -2869,6 +2872,32 @@ function previewFallbackHtml(file, title, description) {
   `;
 }
 
+function shouldUsePdfFallback() {
+  if (typeof navigator === 'undefined') return false;
+  if (navigator.pdfViewerEnabled === false) return true;
+  const userAgent = navigator.userAgent || '';
+  if (/Android|iPhone|iPad|iPod|Mobile/i.test(userAgent)) return true;
+  try {
+    return window.matchMedia('(max-width: 900px)').matches;
+  } catch {
+    return false;
+  }
+}
+
+function previewPdfFallbackHtml(file, rawUrl) {
+  return `
+    <div class="preview-fallback preview-pdf-fallback">
+      <span class="file-glyph kind-pdf">${ic('pdf')}</span>
+      <h3>${escapeHtml(t('preview.pdfMobileTitle'))}</h3>
+      <p>${escapeHtml(t('preview.pdfMobileBody'))}</p>
+      <div class="preview-pdf-actions">
+        <a class="primary-btn" href="${rawUrl}" target="_blank" rel="noopener">${ic('external')} ${escapeHtml(t('preview.openPdf'))}</a>
+        <button class="secondary-btn" type="button" data-preview-download>${ic('download')} ${escapeHtml(t('preview.download'))}</button>
+      </div>
+    </div>
+  `;
+}
+
 function openPreview(file) {
   const rawUrl = fileRawUrl(file);
   const ext = String(file.ext || '').toLowerCase();
@@ -2889,7 +2918,9 @@ function openPreview(file) {
   } else if (file.kind === 'audio') {
     bodyHtml = `<div class="preview-stage"><audio class="preview-audio" controls src="${rawUrl}"></audio></div>`;
   } else if (file.kind === 'pdf') {
-    bodyHtml = `<div class="preview-stage"><iframe class="preview-pdf" src="${rawUrl}" title="${escapeHtml(file.name)}"></iframe></div>`;
+    bodyHtml = shouldUsePdfFallback()
+      ? previewPdfFallbackHtml(file, rawUrl)
+      : `<div class="preview-stage"><iframe class="preview-pdf" src="${rawUrl}" title="${escapeHtml(file.name)}"></iframe></div>`;
   } else if (
     file.kind === 'text' ||
     mime.startsWith('text/') ||

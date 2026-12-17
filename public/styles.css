@@ -2095,6 +2095,19 @@ html[data-theme="light"] .preview-modal .modal-body {
   color: var(--muted);
 }
 
+.preview-pdf-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px;
+  margin-top: 6px;
+}
+
+.preview-pdf-actions .primary-btn,
+.preview-pdf-actions .secondary-btn {
+  text-decoration: none;
+}
+
 .modal-head-actions {
   display: flex;
   align-items: center;
