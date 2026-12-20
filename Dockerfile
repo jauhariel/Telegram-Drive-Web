@@ -1,4 +1,4 @@
-FROM node:26-bookworm-slim
+FROM node:26.15.1-trixie-slim
 
 ENV NODE_ENV=production
 WORKDIR /app
